@@ -251,7 +251,8 @@ networks:
     driver: bridge
     ipam:
       config:
-        - subnet: 172.28.0.0/16
+        # Use a subnet that doesn't conflict with existing Docker networks on this machine
+        - subnet: 172.29.0.0/16
 
 # ============================================
 # VOLUMES

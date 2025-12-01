@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Container,
@@ -11,25 +11,47 @@ import {
   Avatar,
   Divider,
   Alert,
+  IconButton,
 } from '@mui/material';
-import { Person, Save } from '@mui/icons-material';
+import { Person, Save, PhotoCamera, Delete } from '@mui/icons-material';
 import { useAuth } from '../context/AuthContext';
 
 const Profile = () => {
   const { user, updateUser, logout } = useAuth();
   const navigate = useNavigate();
   const [success, setSuccess] = useState('');
+  const [profileImage, setProfileImage] = useState('');
+  const [imageFile, setImageFile] = useState(null);
   
   const [formData, setFormData] = useState({
-    first_name: user?.first_name || '',
-    last_name: user?.last_name || '',
-    email: user?.email || '',
-    phone: user?.phone || '',
-    address: user?.address || '',
-    city: user?.city || '',
-    state: user?.state || '',
-    zipcode: user?.zipcode || '',
+    first_name: '',
+    last_name: '',
+    email: '',
+    phone: '',
+    user_id: '',
+    address: '',
+    city: '',
+    state: '',
+    zipcode: '',
   });
+
+  // Update form data when user data changes
+  useEffect(() => {
+    if (user) {
+      setFormData({
+        first_name: user.first_name || '',
+        last_name: user.last_name || '',
+        email: user.email || '',
+        phone: user.phone || '',
+        user_id: user.user_id || '',
+        address: user.address || '',
+        city: user.city || '',
+        state: user.state || '',
+        zipcode: user.zipcode || '',
+      });
+      setProfileImage(user.profile_picture_url || '');
+    }
+  }, [user]);
 
   if (!user) {
     return (
@@ -40,8 +62,46 @@ const Profile = () => {
     );
   }
 
+  const handleImageChange = (event) => {
+    const file = event.target.files[0];
+    if (file) {
+      // Validate file type
+      if (!file.type.startsWith('image/')) {
+        alert('Please select an image file');
+        return;
+      }
+      
+      // Validate file size (max 5MB)
+      if (file.size > 5 * 1024 * 1024) {
+        alert('Image size should be less than 5MB');
+        return;
+      }
+      
+      setImageFile(file);
+      
+      // Create preview
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setProfileImage(reader.result);
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const handleRemoveImage = () => {
+    setProfileImage('');
+    setImageFile(null);
+  };
+
   const handleSave = () => {
-    updateUser({ ...user, ...formData });
+    // In a real app, you would upload the image to a server first
+    // For now, we'll store the base64 data URL
+    const updatedData = {
+      ...user,
+      ...formData,
+      profile_picture_url: profileImage
+    };
+    updateUser(updatedData);
     setSuccess('Profile updated successfully!');
     setTimeout(() => setSuccess(''), 3000);
   };
@@ -56,14 +116,64 @@ const Profile = () => {
       <Container maxWidth="md">
         <Paper sx={{ p: 4 }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 3, mb: 4 }}>
-            <Avatar sx={{ width: 80, height: 80, bgcolor: 'primary.main', fontSize: 32 }}>
-              {formData.first_name?.charAt(0) || 'U'}
-            </Avatar>
+            <Box sx={{ position: 'relative' }}>
+              <Avatar 
+                src={profileImage} 
+                sx={{ width: 100, height: 100, bgcolor: 'primary.main', fontSize: 40 }}
+              >
+                {formData.first_name?.charAt(0) || 'U'}
+              </Avatar>
+              <input
+                accept="image/*"
+                style={{ display: 'none' }}
+                id="profile-picture-upload"
+                type="file"
+                onChange={handleImageChange}
+              />
+              <label htmlFor="profile-picture-upload">
+                <IconButton
+                  component="span"
+                  sx={{
+                    position: 'absolute',
+                    bottom: -5,
+                    right: -5,
+                    bgcolor: 'primary.main',
+                    color: 'white',
+                    '&:hover': { bgcolor: 'primary.dark' },
+                    width: 35,
+                    height: 35,
+                  }}
+                >
+                  <PhotoCamera fontSize="small" />
+                </IconButton>
+              </label>
+              {profileImage && (
+                <IconButton
+                  onClick={handleRemoveImage}
+                  sx={{
+                    position: 'absolute',
+                    top: -5,
+                    right: -5,
+                    bgcolor: 'error.main',
+                    color: 'white',
+                    '&:hover': { bgcolor: 'error.dark' },
+                    width: 30,
+                    height: 30,
+                  }}
+                  size="small"
+                >
+                  <Delete fontSize="small" />
+                </IconButton>
+              )}
+            </Box>
             <Box>
               <Typography variant="h5" fontWeight={600}>
                 {formData.first_name} {formData.last_name}
               </Typography>
               <Typography color="text.secondary">{formData.email}</Typography>
+              <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
+                Click camera icon to upload profile picture
+              </Typography>
             </Box>
           </Box>
 
@@ -98,12 +208,21 @@ const Profile = () => {
                 disabled
               />
             </Grid>
-            <Grid item xs={12}>
+            <Grid item xs={12} sm={6}>
               <TextField
                 fullWidth
                 label="Phone"
                 value={formData.phone}
                 onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+              />
+            </Grid>
+            <Grid item xs={12} sm={6}>
+              <TextField
+                fullWidth
+                label="SSN (Social Security Number)"
+                value={formData.user_id}
+                disabled
+                helperText="SSN cannot be changed"
               />
             </Grid>
           </Grid>

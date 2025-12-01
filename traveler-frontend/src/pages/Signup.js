@@ -9,9 +9,12 @@ import {
   Box,
   Alert,
   Grid,
+  Avatar,
+  IconButton,
 } from '@mui/material';
-import { PersonAdd } from '@mui/icons-material';
+import { PersonAdd, PhotoCamera } from '@mui/icons-material';
 import { useAuth } from '../context/AuthContext';
+import { travelerAPI } from '../services/api';
 
 const Signup = () => {
   const navigate = useNavigate();
@@ -23,7 +26,9 @@ const Signup = () => {
     password: '',
     confirmPassword: '',
     phone: '',
+    ssn: '',
   });
+  const [profileImage, setProfileImage] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -31,6 +36,37 @@ const Signup = () => {
     // Remove all non-digits
     const digitsOnly = phone.replace(/\D/g, '');
     return digitsOnly.length === 10;
+  };
+
+  const validateSSN = (ssn) => {
+    // SSN format: XXX-XX-XXXX
+    return /^\d{3}-\d{2}-\d{4}$/.test(ssn);
+  };
+
+  const formatSSN = (value) => {
+    const digitsOnly = value.replace(/\D/g, '');
+    if (digitsOnly.length <= 3) return digitsOnly;
+    if (digitsOnly.length <= 5) return `${digitsOnly.slice(0, 3)}-${digitsOnly.slice(3)}`;
+    return `${digitsOnly.slice(0, 3)}-${digitsOnly.slice(3, 5)}-${digitsOnly.slice(5, 9)}`;
+  };
+
+  const handleImageChange = (event) => {
+    const file = event.target.files[0];
+    if (file) {
+      if (!file.type.startsWith('image/')) {
+        setError('Please select an image file');
+        return;
+      }
+      if (file.size > 5 * 1024 * 1024) {
+        setError('Image size should be less than 5MB');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setProfileImage(reader.result);
+      };
+      reader.readAsDataURL(file);
+    }
   };
 
   const validateEmail = (email) => {
@@ -73,48 +109,46 @@ const Signup = () => {
       return;
     }
 
-    // Check if email already exists
-    const storedUsers = JSON.parse(localStorage.getItem('registeredUsers') || '[]');
-    if (storedUsers.find(u => u.email === formData.email)) {
-      setError('An account with this email already exists. Please login instead.');
+    if (!formData.ssn || !validateSSN(formData.ssn)) {
+      setError('SSN is required and must be in format XXX-XX-XXXX');
       setLoading(false);
       return;
     }
 
-    // Create new user
-    const userId = 'USR-' + Date.now();
-    const newUser = {
-      user_id: userId,
-      email: formData.email,
-      password: formData.password, // In production, this would be hashed
-      first_name: formData.first_name,
-      last_name: formData.last_name,
-      phone: formData.phone.replace(/\D/g, ''), // Store only digits
-      created_at: new Date().toISOString(),
-    };
+    try {
+      // Register user via backend API
+      const response = await travelerAPI.register({
+        first_name: formData.first_name,
+        last_name: formData.last_name,
+        email: formData.email,
+        password: formData.password,
+        phone: formData.phone ? formData.phone.replace(/\D/g, '') : null,
+        ssn: formData.ssn,
+        profile_picture_url: profileImage || null
+      });
 
-    // Save to localStorage
-    storedUsers.push(newUser);
-    localStorage.setItem('registeredUsers', JSON.stringify(storedUsers));
-
-    // Initialize empty bookings for this user
-    const userBookings = JSON.parse(localStorage.getItem('userBookings') || '{}');
-    userBookings[userId] = [];
-    localStorage.setItem('userBookings', JSON.stringify(userBookings));
-
-    // Login the new user
-    const userData = {
-      user_id: userId,
-      email: newUser.email,
-      first_name: newUser.first_name,
-      last_name: newUser.last_name,
-      phone: newUser.phone,
-    };
-    login(userData, 'token-' + userId);
-    
-    setTimeout(() => {
-      navigate('/');
-    }, 500);
+      if (response.data.success) {
+        const userData = response.data.data;
+        
+        // Login the new user
+        login(userData, 'token-' + userData.user_id);
+        
+        setTimeout(() => {
+          navigate('/');
+        }, 500);
+      } else {
+        setError(response.data.message || 'Registration failed');
+        setLoading(false);
+      }
+    } catch (error) {
+      console.error('Registration error:', error);
+      if (error.response?.data?.message) {
+        setError(error.response.data.message);
+      } else {
+        setError('Registration failed. Please try again.');
+      }
+      setLoading(false);
+    }
   };
 
   const formatPhoneNumber = (value) => {
@@ -192,6 +226,51 @@ const Signup = () => {
                   error={error.includes('Phone')}
                   inputProps={{ maxLength: 14 }}
                 />
+              </Grid>
+              <Grid item xs={12}>
+                <TextField
+                  fullWidth
+                  label="SSN (Social Security Number)"
+                  value={formData.ssn}
+                  onChange={(e) => setFormData({ ...formData, ssn: formatSSN(e.target.value) })}
+                  placeholder="123-45-6789"
+                  helperText="Required: XXX-XX-XXXX format"
+                  required
+                  error={error.includes('SSN')}
+                  inputProps={{ maxLength: 11 }}
+                />
+              </Grid>
+              <Grid item xs={12}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+                  <Avatar
+                    src={profileImage}
+                    sx={{ width: 80, height: 80, bgcolor: 'primary.main' }}
+                  >
+                    {formData.first_name?.charAt(0) || '?'}
+                  </Avatar>
+                  <Box sx={{ flex: 1 }}>
+                    <input
+                      accept="image/*"
+                      style={{ display: 'none' }}
+                      id="signup-picture-upload"
+                      type="file"
+                      onChange={handleImageChange}
+                    />
+                    <label htmlFor="signup-picture-upload">
+                      <Button
+                        variant="outlined"
+                        component="span"
+                        startIcon={<PhotoCamera />}
+                        fullWidth
+                      >
+                        Upload Profile Picture (Optional)
+                      </Button>
+                    </label>
+                    <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
+                      Max size: 5MB. Formats: JPG, PNG, GIF
+                    </Typography>
+                  </Box>
+                </Box>
               </Grid>
               <Grid item xs={6}>
                 <TextField

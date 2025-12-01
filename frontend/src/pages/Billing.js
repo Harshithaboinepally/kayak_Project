@@ -21,7 +21,7 @@ import {
   InputAdornment,
 } from '@mui/material';
 import { Search, Refresh, Receipt, AttachMoney, TrendingUp } from '@mui/icons-material';
-import { billingStore, analyticsStore } from '../services/sharedData';
+import { billingAPI } from '../services/api';
 
 const Billing = () => {
   const [bills, setBills] = useState([]);
@@ -44,17 +44,25 @@ const Billing = () => {
     return () => clearInterval(interval);
   }, []);
 
-  const fetchBilling = () => {
+  const fetchBilling = async () => {
     setLoading(true);
     try {
-      const allBills = billingStore.getAll();
-      setBills(allBills);
+      // Fetch billing records
+      const response = await billingAPI.getAll(1, 1000);
+      if (response.data.success) {
+        setBills(response.data.data.billing || []);
+      }
       
-      const analyticsStats = analyticsStore.getStats();
-      setStats({
-        totalRevenue: analyticsStats.totalRevenue,
-        totalBookings: analyticsStats.totalBookings,
-      });
+      // Fetch billing stats
+      const currentYear = new Date().getFullYear();
+      const statsResponse = await billingAPI.getStats(currentYear);
+      if (statsResponse.data.success) {
+        const statsData = statsResponse.data.data;
+        setStats({
+          totalRevenue: parseFloat(statsData.totalRevenue || 0),
+          totalBookings: statsData.revenueByType?.reduce((sum, type) => sum + type.count, 0) || 0,
+        });
+      }
     } catch (error) {
       console.error('Error fetching billing:', error);
     } finally {
@@ -62,13 +70,19 @@ const Billing = () => {
     }
   };
 
-  const handleSearch = () => {
-    const filtered = billingStore.search({
-      startDate,
-      endDate,
-      booking_type: bookingType || undefined,
-    });
-    setBills(filtered);
+  const handleSearch = async () => {
+    try {
+      const response = await billingAPI.search({
+        startDate,
+        endDate,
+        booking_type: bookingType || undefined,
+      });
+      if (response.data.success) {
+        setBills(response.data.data || []);
+      }
+    } catch (error) {
+      console.error('Error searching billing:', error);
+    }
   };
 
   const handleReset = () => {

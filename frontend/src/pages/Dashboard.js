@@ -38,7 +38,8 @@ import {
   Cell,
   Legend,
 } from 'recharts';
-import { analyticsStore, usersStore, bookingsStore, billingStore, flightsStore, hotelsStore, carsStore } from '../services/sharedData';
+import { usersAPI, billingAPI, listingsAPI } from '../services/api';
+import axios from 'axios';
 
 const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#8884d8'];
 
@@ -98,26 +99,74 @@ const Dashboard = () => {
     return () => clearInterval(interval);
   }, []);
 
-  const fetchStats = () => {
+  const fetchStats = async () => {
     try {
-      // Get stats from shared data store
-      const analyticsStats = analyticsStore.getStats();
-      setStats(analyticsStats);
+      // Fetch users
+      const usersResponse = await usersAPI.getAll(1, 1000);
+      const totalUsers = usersResponse.data.success ? usersResponse.data.data.pagination.total : 0;
       
-      // Get recent bookings
-      const allBookings = bookingsStore.getAll();
-      const recent = allBookings
-        .sort((a, b) => new Date(b.createdAt || b.created_at) - new Date(a.createdAt || a.created_at))
-        .slice(0, 5);
-      setRecentBookings(recent);
+      // Fetch billing stats
+      const currentYear = new Date().getFullYear();
+      const billingStatsResponse = await billingAPI.getStats(currentYear);
+      let totalRevenue = 0;
+      let totalBookings = 0;
+      let revenueData = [];
       
-      // Get revenue by type for pie chart
-      const revenueData = analyticsStore.getRevenueByType();
+      if (billingStatsResponse.data.success) {
+        const statsData = billingStatsResponse.data.data;
+        totalRevenue = parseFloat(statsData.totalRevenue || 0);
+        totalBookings = statsData.revenueByType?.reduce((sum, type) => sum + type.count, 0) || 0;
+        
+        // Format revenue by type for pie chart
+        revenueData = statsData.revenueByType?.map(type => ({
+          name: type.booking_type,
+          value: parseFloat(type.total),
+          count: type.count
+        })) || [];
+      }
+      
+      // Fetch all bookings for recent bookings
+      const billingResponse = await billingAPI.getAll(1, 1000);
+      let recentBookingsData = [];
+      if (billingResponse.data.success) {
+        const allBills = billingResponse.data.data.billing || [];
+        recentBookingsData = allBills
+          .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
+          .slice(0, 5);
+      }
+      
+      // Fetch listings
+      const flightsResponse = await listingsAPI.getAllFlights();
+      const hotelsResponse = await listingsAPI.getAllHotels();
+      const carsResponse = await listingsAPI.getAllCars();
+      
+      const totalFlights = flightsResponse.data.success ? flightsResponse.data.data.length : 0;
+      const totalHotels = hotelsResponse.data.success ? hotelsResponse.data.data.length : 0;
+      const totalCars = carsResponse.data.success ? carsResponse.data.data.length : 0;
+      
+      setStats({
+        totalUsers,
+        totalRevenue,
+        totalBookings,
+        totalListings: totalFlights + totalHotels + totalCars,
+        totalFlights,
+        totalHotels,
+        totalCars,
+        pendingBookings: 0,
+        completedBookings: totalBookings,
+      });
+      
+      setRecentBookings(recentBookingsData);
       setRevenueByType(revenueData);
       
-      // Get bookings over time for bar chart
-      const timeData = analyticsStore.getBookingsOverTime();
-      setBookingsOverTime(timeData);
+      // Mock bookings over time data (can be enhanced later)
+      const monthlyData = billingStatsResponse.data.success 
+        ? billingStatsResponse.data.data.monthlyRevenue?.map(m => ({
+            month: new Date(2025, m.month - 1).toLocaleString('default', { month: 'short' }),
+            bookings: parseFloat(m.total) / (totalRevenue / totalBookings || 1)
+          })) || []
+        : [];
+      setBookingsOverTime(monthlyData);
       
     } catch (error) {
       console.error('Error fetching stats:', error);

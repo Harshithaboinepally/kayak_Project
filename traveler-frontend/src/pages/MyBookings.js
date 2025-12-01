@@ -20,6 +20,7 @@ import {
 } from '@mui/icons-material';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
+import { travelerAPI } from '../services/api';
 
 const MyBookings = () => {
   const { user } = useAuth();
@@ -29,12 +30,34 @@ const MyBookings = () => {
 
   useEffect(() => {
     if (user) {
-      // Load bookings specific to this user
-      const allBookings = JSON.parse(localStorage.getItem('userBookings') || '{}');
-      const userBookings = allBookings[user.user_id] || [];
-      setBookings(userBookings);
+      fetchBookings();
     }
   }, [user]);
+
+  const fetchBookings = async () => {
+    try {
+      const response = await travelerAPI.getUserBookings(user.user_id);
+      if (response.data.success) {
+        // Transform backend bookings to match frontend format
+        const transformedBookings = response.data.data.map(b => ({
+          id: b.booking_id,
+          confirmationNumber: b.booking_id,
+          type: b.booking_type.toLowerCase() + 's', // 'FLIGHT' -> 'flights'
+          name: b.name || b.booking_id,
+          from: b.departure_airport,
+          to: b.arrival_airport,
+          location: b.location,
+          company: b.name,
+          date: b.start_date,
+          totalPrice: b.total_price,
+          status: b.status.toLowerCase(),
+        }));
+        setBookings(transformedBookings);
+      }
+    } catch (error) {
+      console.error('Error fetching bookings:', error);
+    }
+  };
 
   if (!user) {
     return (
@@ -66,16 +89,18 @@ const MyBookings = () => {
         return tabValue === 1 ? bookingDate >= now : bookingDate < now;
       });
 
-  const handleCancelBooking = (bookingId) => {
+  const handleCancelBooking = async (bookingId) => {
     if (window.confirm('Are you sure you want to cancel this booking?')) {
-      const allBookings = JSON.parse(localStorage.getItem('userBookings') || '{}');
-      const userBookings = allBookings[user.user_id] || [];
-      const updatedBookings = userBookings.map(b => 
-        b.id === bookingId ? { ...b, status: 'cancelled' } : b
-      );
-      allBookings[user.user_id] = updatedBookings;
-      localStorage.setItem('userBookings', JSON.stringify(allBookings));
-      setBookings(updatedBookings);
+      try {
+        const response = await travelerAPI.cancelBooking(bookingId);
+        if (response.data.success) {
+          // Refresh bookings
+          fetchBookings();
+        }
+      } catch (error) {
+        console.error('Error cancelling booking:', error);
+        alert('Failed to cancel booking. Please try again.');
+      }
     }
   };
 

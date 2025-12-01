@@ -147,7 +147,10 @@ const SearchResults = () => {
   const type = searchParams.get('type') || 'flights';
   const fromCity = normalizeCity(searchParams.get('from') || '');
   const toCity = normalizeCity(searchParams.get('to') || searchParams.get('destination') || '');
-  const pickupCity = normalizeCity(searchParams.get('pickup') || '');
+  const carLocation = normalizeCity(searchParams.get('location') || '');
+  const minPrice = parseInt(searchParams.get('minPrice')) || 0;
+  const maxPrice = parseInt(searchParams.get('maxPrice')) || 1000;
+  const minSeats = parseInt(searchParams.get('seats')) || 2;
   const passengersParam = parseInt(searchParams.get('passengers')) || 1;
   const guestsParam = parseInt(searchParams.get('guests')) || 1;
   const tripType = searchParams.get('tripType') || 'roundtrip';
@@ -166,9 +169,10 @@ const SearchResults = () => {
       setLoading(true);
       setNoResults(false);
       
+      let filteredResults = [];
+      let returnResults = [];
+      
       try {
-        let filteredResults = [];
-        let returnResults = [];
         
         if (type === 'flights') {
           // Fetch from backend API
@@ -186,8 +190,9 @@ const SearchResults = () => {
               id: f.flight_id,
               flightNumber: f.flight_id,
               airline: f.airline_name,
-              from: f.departure_airport,
-              to: f.arrival_airport,
+              // Normalize airports/cities so they align with traveler search normalization
+              from: normalizeCity(f.departure_airport),
+              to: normalizeCity(f.arrival_airport),
               departTime,
               arriveTime,
               duration: durationStr,
@@ -280,9 +285,13 @@ const SearchResults = () => {
           const mockCars = initializeCarsData();
           const allCars = [...formattedBackendCars, ...mockCars];
           
-          // Filter by pickup city
+          // Filter by location, price range, and seats
           filteredResults = allCars.filter(c => {
-            return !pickupCity || c.cities.some(city => city.toLowerCase() === pickupCity.toLowerCase());
+            const matchesLocation = !carLocation || c.cities.some(city => city.toLowerCase() === carLocation.toLowerCase());
+            const price = c.providers && c.providers.length > 0 ? Math.min(...c.providers.map(p => p.price)) : 0;
+            const matchesPrice = price >= minPrice && price <= maxPrice;
+            const matchesSeats = c.passengerCapacity >= minSeats;
+            return matchesLocation && matchesPrice && matchesSeats;
           });
         }
         
@@ -308,7 +317,13 @@ const SearchResults = () => {
           setResults(filteredResults);
         } else if (type === 'cars') {
           const mockCars = initializeCarsData();
-          filteredResults = mockCars.filter(c => !pickupCity || c.cities.some(city => city.toLowerCase() === pickupCity.toLowerCase()));
+          filteredResults = mockCars.filter(c => {
+            const matchesLocation = !carLocation || c.cities.some(city => city.toLowerCase() === carLocation.toLowerCase());
+            const price = c.providers && c.providers.length > 0 ? Math.min(...c.providers.map(p => p.price)) : 0;
+            const matchesPrice = price >= minPrice && price <= maxPrice;
+            const matchesSeats = c.passengerCapacity >= minSeats;
+            return matchesLocation && matchesPrice && matchesSeats;
+          });
           setResults(filteredResults);
         }
       } finally {
@@ -317,7 +332,7 @@ const SearchResults = () => {
     };
     
     fetchData();
-  }, [type, fromCity, toCity, pickupCity, tripType]);
+  }, [type, fromCity, toCity, carLocation, minPrice, maxPrice, minSeats, tripType]);
 
   const handleBooking = (item, provider, itemType) => {
     // Store selected booking info
@@ -622,9 +637,10 @@ const SearchResults = () => {
         <Alert severity="info" sx={{ mb: 3 }}>
           <strong>Searching:</strong> {type === 'flights' ? `${fromCity || 'Any'} → ${toCity || 'Any'}` : 
                                        type === 'hotels' ? `Hotels in ${toCity || 'Any city'}` :
-                                       `Car rentals in ${pickupCity || 'Any city'}`}
+                                       `Car rentals in ${carLocation || 'Any city'}`}
           {type === 'flights' && ` • ${passengers} passenger${passengers > 1 ? 's' : ''}`}
           {type === 'flights' && ` • ${tripType === 'roundtrip' ? '🔄 Round Trip' : '➡️ One Way'}`}
+          {type === 'cars' && ` • Price: $${minPrice}-$${maxPrice}/day • Min ${minSeats} seats`}
         </Alert>
 
         <Grid container spacing={3}>

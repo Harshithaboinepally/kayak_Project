@@ -46,7 +46,8 @@ import {
   PersonAdd,
   Refresh,
 } from '@mui/icons-material';
-import { usersStore, bookingsStore } from '../services/sharedData';
+import { usersAPI } from '../services/api';
+import axios from 'axios';
 
 const Users = () => {
   const [users, setUsers] = useState([]);
@@ -73,6 +74,7 @@ const Users = () => {
     city: '',
     state: '',
     zip_code: '',
+    profile_picture_url: '',
     is_active: true,
   });
   
@@ -86,17 +88,19 @@ const Users = () => {
   useEffect(() => {
     fetchUsers();
     
-    // Auto-refresh every 5 seconds
-    const interval = setInterval(fetchUsers, 5000);
+    // Auto-refresh every 10 seconds
+    const interval = setInterval(fetchUsers, 10000);
     return () => clearInterval(interval);
   }, []);
 
-  const fetchUsers = () => {
+  const fetchUsers = async () => {
     setLoading(true);
     try {
-      // Get users from shared store (includes travelers from port 3001)
-      const allUsers = usersStore.getAll();
-      setUsers(allUsers);
+      // Fetch users from backend API
+      const response = await usersAPI.getAll(1, 1000, searchQuery);
+      if (response.data.success) {
+        setUsers(response.data.data.users || []);
+      }
     } catch (error) {
       console.error('Error fetching users:', error);
       showSnackbar('Error fetching users', 'error');
@@ -158,18 +162,19 @@ const Users = () => {
     setCreateDialogOpen(true);
   };
 
-  const handleCreateUser = () => {
+  const handleCreateUser = async () => {
     try {
-      usersStore.add({
-        ...formData,
-        user_id: formData.user_id || `USR-${Date.now()}`,
-      });
-      setCreateDialogOpen(false);
-      showSnackbar('User created successfully');
-      fetchUsers();
+      const response = await usersAPI.create(formData);
+      if (response.data.success) {
+        setCreateDialogOpen(false);
+        showSnackbar('User created successfully');
+        fetchUsers();
+      } else {
+        showSnackbar(response.data.message || 'Error creating user', 'error');
+      }
     } catch (error) {
       console.error('Error creating user:', error);
-      showSnackbar(error.message || 'Error creating user', 'error');
+      showSnackbar(error.response?.data?.message || 'Error creating user', 'error');
     }
   };
 
@@ -191,34 +196,47 @@ const Users = () => {
     setEditDialogOpen(true);
   };
 
-  const handleUpdateUser = () => {
+  const handleUpdateUser = async () => {
     try {
-      usersStore.update(selectedUser.user_id, formData);
-      setEditDialogOpen(false);
-      showSnackbar('User updated successfully');
-      fetchUsers();
+      const response = await usersAPI.update(selectedUser.user_id, formData);
+      if (response.data.success) {
+        setEditDialogOpen(false);
+        showSnackbar('User updated successfully');
+        fetchUsers();
+      } else {
+        showSnackbar(response.data.message || 'Error updating user', 'error');
+      }
     } catch (error) {
       console.error('Error updating user:', error);
-      showSnackbar(error.message || 'Error updating user', 'error');
+      showSnackbar(error.response?.data?.message || 'Error updating user', 'error');
     }
   };
 
   // View User
-  const handleOpenViewDialog = (user) => {
+  const handleOpenViewDialog = async (user) => {
     setSelectedUser(user);
-    // Get user's bookings
-    const bookings = bookingsStore.getByUser(user.user_id);
-    setUserBookings(bookings);
+    // Get user's bookings from backend
+    try {
+      const response = await axios.get(`http://localhost:5001/api/traveler/bookings/${user.user_id}`);
+      if (response.data.success) {
+        setUserBookings(response.data.data || []);
+      }
+    } catch (error) {
+      console.error('Error fetching user bookings:', error);
+      setUserBookings([]);
+    }
     setViewDialogOpen(true);
   };
 
   // Delete User
-  const handleDelete = (userId) => {
+  const handleDelete = async (userId) => {
     if (window.confirm('Are you sure you want to delete this user?')) {
       try {
-        usersStore.delete(userId);
-        showSnackbar('User deleted successfully');
-        fetchUsers();
+        const response = await usersAPI.delete(userId);
+        if (response.data.success) {
+          showSnackbar('User deleted successfully');
+          fetchUsers();
+        }
       } catch (error) {
         console.error('Error deleting user:', error);
         showSnackbar('Failed to delete user', 'error');

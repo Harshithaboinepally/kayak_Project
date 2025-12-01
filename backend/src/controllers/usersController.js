@@ -32,7 +32,7 @@ const usersController = {
       }
 
       const [users] = await mysqlPool.query(
-        `SELECT user_id, first_name, last_name, email, city, state, country, zipcode, phone_number, is_active, created_at 
+        `SELECT user_id, first_name, last_name, email, city, state, zip_code, phone_number, is_active, created_at 
          FROM users 
          ${whereClause}
          ORDER BY created_at DESC 
@@ -88,8 +88,7 @@ const usersController = {
         phone_number, 
         city, 
         state, 
-        country, 
-        zipcode,
+        zip_code,
         is_active = true 
       } = req.body;
 
@@ -118,11 +117,31 @@ const usersController = {
       // Hash password
       const hashedPassword = await bcrypt.hash(password, 10);
 
+      // Generate SSN-format user_id
+      const generateSSN = () => {
+        const part1 = Math.floor(100 + Math.random() * 900);
+        const part2 = Math.floor(10 + Math.random() * 90);
+        const part3 = Math.floor(1000 + Math.random() * 9000);
+        return `${part1}-${part2}-${part3}`;
+      };
+
+      let userId = generateSSN();
+      let attempts = 0;
+      while (attempts < 10) {
+        const [check] = await connection.execute(
+          'SELECT user_id FROM users WHERE user_id = ?',
+          [userId]
+        );
+        if (check.length === 0) break;
+        userId = generateSSN();
+        attempts++;
+      }
+
       // Insert user
       const [result] = await connection.execute(
-        `INSERT INTO users (first_name, last_name, email, password, phone_number, city, state, country, zipcode, is_active, created_at) 
+        `INSERT INTO users (user_id, first_name, last_name, email, password, phone_number, city, state, zip_code, is_active, created_at) 
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())`,
-        [first_name, last_name, email, hashedPassword, phone_number || null, city || null, state || null, country || null, zipcode || null, is_active ? 1 : 0]
+        [userId, first_name, last_name, email, hashedPassword, phone_number || null, city || null, state || null, zip_code || null, is_active ? 1 : 0]
       );
 
       await connection.commit();
@@ -242,7 +261,7 @@ const usersController = {
       }
 
       // Build update query
-      const allowedFields = ['first_name', 'last_name', 'phone_number', 'address', 'city', 'state', 'country', 'zipcode', 'is_active'];
+      const allowedFields = ['first_name', 'last_name', 'phone_number', 'address', 'city', 'state', 'zip_code', 'is_active'];
       const updateFields = [];
       const values = [];
       

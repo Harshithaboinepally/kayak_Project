@@ -78,10 +78,10 @@ const Home = () => {
 
   // Car search state
   const [carSearch, setCarSearch] = useState({
-    pickupLocation: '',
-    dropoffLocation: '',
-    pickupDate: null,
-    dropoffDate: null,
+    location: '',
+    minPrice: '',
+    maxPrice: '',
+    seats: '',
   });
 
   const handleTripTypeChange = (event, newType) => {
@@ -102,7 +102,7 @@ const Home = () => {
     } else if (activeTab === 1) {
       searchQuery = `type=hotels&destination=${hotelSearch.destination}&checkIn=${hotelSearch.checkIn?.toISOString() || ''}&checkOut=${hotelSearch.checkOut?.toISOString() || ''}&guests=${hotelSearch.guests}`;
     } else {
-      searchQuery = `type=cars&pickup=${carSearch.pickupLocation}&dropoff=${carSearch.dropoffLocation}&pickupDate=${carSearch.pickupDate?.toISOString() || ''}&dropoffDate=${carSearch.dropoffDate?.toISOString() || ''}`;
+      searchQuery = `type=cars&location=${carSearch.location}&minPrice=${carSearch.minPrice || 0}&maxPrice=${carSearch.maxPrice || 1000}&seats=${carSearch.seats || 2}`;
     }
     
     navigate(`/search?${searchQuery}`);
@@ -362,57 +362,62 @@ const Home = () => {
                   <Grid item xs={12} md={3}>
                     <Autocomplete
                       options={popularCities}
-                      value={carSearch.pickupLocation}
-                      onChange={(e, v) => setCarSearch({ ...carSearch, pickupLocation: v || '' })}
+                      value={carSearch.location}
+                      onChange={(e, v) => setCarSearch({ ...carSearch, location: v || '' })}
                       renderInput={(params) => (
                         <TextField
                           {...params}
-                          label="Pick-up Location"
+                          label="Location (City)"
+                          placeholder="Where do you need a car?"
                           InputProps={{
                             ...params.InputProps,
                             startAdornment: <LocationOn color="action" sx={{ ml: 1 }} />,
                           }}
                         />
                       )}
-                    />
-                  </Grid>
-                  <Grid item xs={12} md={3}>
-                    <Autocomplete
-                      options={popularCities}
-                      value={carSearch.dropoffLocation}
-                      onChange={(e, v) => setCarSearch({ ...carSearch, dropoffLocation: v || '' })}
-                      renderInput={(params) => (
-                        <TextField
-                          {...params}
-                          label="Drop-off Location"
-                          InputProps={{
-                            ...params.InputProps,
-                            startAdornment: <LocationOn color="action" sx={{ ml: 1 }} />,
-                          }}
-                        />
-                      )}
-                    />
-                  </Grid>
-                  <Grid item xs={6} md={2}>
-                    <DatePicker
-                      label="Pick-up Date"
-                      value={carSearch.pickupDate}
-                      onChange={(date) => setCarSearch({ ...carSearch, pickupDate: date, dropoffDate: carSearch.dropoffDate && date > carSearch.dropoffDate ? null : carSearch.dropoffDate })}
-                      minDate={new Date()}
-                      slotProps={{ textField: { fullWidth: true } }}
-                    />
-                  </Grid>
-                  <Grid item xs={6} md={2}>
-                    <DatePicker
-                      label="Drop-off Date"
-                      value={carSearch.dropoffDate}
-                      onChange={(date) => setCarSearch({ ...carSearch, dropoffDate: date })}
-                      minDate={carSearch.pickupDate || new Date()}
-                      disabled={!carSearch.pickupDate}
-                      slotProps={{ textField: { fullWidth: true, helperText: !carSearch.pickupDate ? 'Select pickup first' : '' } }}
                     />
                   </Grid>
                   <Grid item xs={12} md={2}>
+                    <TextField
+                      fullWidth
+                      label="Min Price ($/day)"
+                      type="number"
+                      value={carSearch.minPrice}
+                      onChange={(e) => setCarSearch({ ...carSearch, minPrice: e.target.value })}
+                      placeholder="0"
+                      InputProps={{
+                        startAdornment: <InputAdornment position="start">$</InputAdornment>,
+                      }}
+                    />
+                  </Grid>
+                  <Grid item xs={12} md={2}>
+                    <TextField
+                      fullWidth
+                      label="Max Price ($/day)"
+                      type="number"
+                      value={carSearch.maxPrice}
+                      onChange={(e) => setCarSearch({ ...carSearch, maxPrice: e.target.value })}
+                      placeholder="1000"
+                      InputProps={{
+                        startAdornment: <InputAdornment position="start">$</InputAdornment>,
+                      }}
+                    />
+                  </Grid>
+                  <Grid item xs={12} md={2}>
+                    <TextField
+                      fullWidth
+                      label="Min Seats"
+                      type="number"
+                      value={carSearch.seats}
+                      onChange={(e) => setCarSearch({ ...carSearch, seats: e.target.value })}
+                      placeholder="2"
+                      InputProps={{
+                        startAdornment: <Person color="action" sx={{ mr: 1 }} />,
+                      }}
+                      inputProps={{ min: 2, max: 9 }}
+                    />
+                  </Grid>
+                  <Grid item xs={12} md={3}>
                     <Button
                       variant="contained"
                       fullWidth
@@ -421,7 +426,7 @@ const Home = () => {
                       onClick={handleSearch}
                       sx={{ height: 56 }}
                     >
-                      Search
+                      Search Cars
                     </Button>
                   </Grid>
                 </Grid>

@@ -29,6 +29,7 @@ import {
   Warning,
 } from '@mui/icons-material';
 import { useAuth } from '../context/AuthContext';
+import { travelerAPI } from '../services/api';
 
 const steps = ['Traveler Info', 'Payment', 'Confirmation'];
 
@@ -52,37 +53,87 @@ const Booking = () => {
   const [item, setItem] = useState(null);
   const [availableSeats, setAvailableSeats] = useState(100);
   
-  // Load item data from localStorage inventory
+  // Load item data from backend API
   useEffect(() => {
-    if (type === 'flights') {
-      const flights = JSON.parse(localStorage.getItem('flightsInventory') || '[]');
-      const flight = flights.find(f => f.id === id);
-      if (flight) {
-        setItem(flight);
-        setAvailableSeats(flight.seatsAvailable);
-      } else if (storedBooking.id === id) {
-        setItem(storedBooking);
-        setAvailableSeats(storedBooking.seatsAvailable || 50);
+    const fetchItem = async () => {
+      setBookingError(''); // Clear any previous errors
+      try {
+        let foundItem = null;
+        
+        if (type === 'flights') {
+          const response = await travelerAPI.getAllFlights();
+          if (response.data.success) {
+            const flight = response.data.data.find(f => f.flight_id === id);
+            if (flight) {
+              foundItem = {
+                id: flight.flight_id,
+                name: `${flight.airline_name} - ${flight.departure_airport} to ${flight.arrival_airport}`,
+                airline: flight.airline_name,
+                from: flight.departure_airport,
+                to: flight.arrival_airport,
+                price: parseFloat(flight.ticket_price),
+                seatsAvailable: flight.available_seats
+              };
+              setAvailableSeats(flight.available_seats);
+            }
+          }
+        } else if (type === 'hotels') {
+          const response = await travelerAPI.getAllHotels();
+          if (response.data.success) {
+            const hotel = response.data.data.find(h => h.hotel_id === id);
+            if (hotel) {
+              foundItem = {
+                id: hotel.hotel_id,
+                name: hotel.hotel_name,
+                location: `${hotel.city}, ${hotel.state}`,
+                price: parseFloat(hotel.price_per_night),
+                roomsAvailable: hotel.available_rooms
+              };
+              setAvailableSeats(hotel.available_rooms);
+            }
+          }
+        } else if (type === 'cars') {
+          const response = await travelerAPI.getAllCars();
+          if (response.data.success) {
+            const car = response.data.data.find(c => c.car_id === id);
+            if (car) {
+              foundItem = {
+                id: car.car_id,
+                name: `${car.company_name} - ${car.model}`,
+                model: car.model,
+                type: car.car_type,
+                price: parseFloat(car.daily_rental_price),
+                carsAvailable: car.availability_status === 'AVAILABLE' ? 10 : 0
+              };
+              setAvailableSeats(car.availability_status === 'AVAILABLE' ? 10 : 0);
+            }
+          }
+        }
+        
+        // If not found in API, try stored booking
+        if (!foundItem && storedBooking && storedBooking.id === id) {
+          foundItem = storedBooking;
+        }
+        
+        if (foundItem) {
+          setItem(foundItem);
+          setBookingError(''); // Clear error on success
+        } else {
+          // Only show error if we truly have no data
+          setBookingError(`${type.slice(0, -1).charAt(0).toUpperCase() + type.slice(1, -1)} not found. Please search again.`);
+        }
+      } catch (error) {
+        console.error('Error fetching item:', error);
+        // Try fallback to stored booking
+        if (storedBooking && storedBooking.id === id) {
+          setItem(storedBooking);
+          setBookingError(''); // Clear error if fallback works
+        } else {
+          setBookingError('Failed to load booking details. Please search again.');
+        }
       }
-    } else if (type === 'hotels') {
-      const hotels = JSON.parse(localStorage.getItem('hotelsInventory') || '[]');
-      const hotel = hotels.find(h => h.id === id);
-      if (hotel) {
-        setItem(hotel);
-        setAvailableSeats(hotel.roomsAvailable);
-      } else if (storedBooking.id === id) {
-        setItem(storedBooking);
-      }
-    } else if (type === 'cars') {
-      const cars = JSON.parse(localStorage.getItem('carsInventory') || '[]');
-      const car = cars.find(c => c.id === id);
-      if (car) {
-        setItem(car);
-        setAvailableSeats(car.carsAvailable);
-      } else if (storedBooking.id === id) {
-        setItem(storedBooking);
-      }
-    }
+    };
+    fetchItem();
   }, [type, id]);
 
   // Additional travelers state
@@ -101,7 +152,21 @@ const Booking = () => {
     lastName: user?.last_name || '',
     email: user?.email || '',
     phone: user?.phone || '',
+    ssn: user?.user_id || '',
   });
+
+  // Sync traveler info with user data
+  useEffect(() => {
+    if (user) {
+      setTravelerInfo({
+        firstName: user.first_name || '',
+        lastName: user.last_name || '',
+        email: user.email || '',
+        phone: user.phone || '',
+        ssn: user.user_id || '',
+      });
+    }
+  }, [user]);
 
   const [paymentInfo, setPaymentInfo] = useState({
     cardNumber: '',
@@ -197,62 +262,54 @@ const Booking = () => {
     setErrors({});
   };
 
-  const handleConfirm = () => {
-    // Check availability before confirming
-    if (type === 'flights') {
-      const flights = JSON.parse(localStorage.getItem('flightsInventory') || '[]');
-      const flight = flights.find(f => f.id === id);
-      if (flight && flight.seatsAvailable < passengers) {
-        setBookingError(`Only ${flight.seatsAvailable} seats available. Please reduce passengers.`);
-        return;
-      }
-    }
-    
+  const handleConfirm = async () => {
     setLoading(true);
+    setBookingError('');
     
-    setTimeout(() => {
-      const confNum = 'BK' + Date.now().toString().slice(-8);
-      setConfirmationNumber(confNum);
-      
-      // Reduce inventory
-      updateInventory();
-
-      // Create booking record
-      const booking = {
-        id: 'booking-' + Date.now(),
-        confirmationNumber: confNum,
-        type: type,
-        itemId: id,
-        name: item?.name || item?.airline || item?.type,
-        flightNumber: item?.flightNumber,
-        from: item?.from,
-        to: item?.to,
-        location: item?.location,
-        model: item?.model,
-        provider: providerName,
-        date: new Date().toISOString(),
-        pricePerUnit: providerPrice,
-        passengers: passengers,
-        totalPrice: getTotalPrice(),
-        status: 'confirmed',
-        travelers: [
+    try {
+      // Prepare booking data for backend
+      const bookingData = {
+        user_id: user.user_id,
+        booking_type: type.toUpperCase().slice(0, -1), // 'flights' -> 'FLIGHT'
+        reference_id: id,
+        provider_name: providerName,
+        start_date: new Date().toISOString().split('T')[0],
+        end_date: type === 'hotels' ? new Date(Date.now() + 86400000).toISOString().split('T')[0] : null,
+        quantity: passengers,
+        unit_price: providerPrice,
+        total_price: getTotalPrice(),
+        traveler_details: [
           { ...travelerInfo, isPrimary: true },
           ...additionalTravelers.map(t => ({ ...t, isPrimary: false }))
         ],
-        createdAt: new Date().toISOString(),
+        special_requests: null
       };
 
-      // Save to user's bookings (isolated by user_id)
-      const allBookings = JSON.parse(localStorage.getItem('userBookings') || '{}');
-      if (!allBookings[user.user_id]) {
-        allBookings[user.user_id] = [];
-      }
-      allBookings[user.user_id].push(booking);
-      localStorage.setItem('userBookings', JSON.stringify(allBookings));
+      // Create booking via backend API
+      const response = await travelerAPI.createBooking(bookingData);
 
+      if (response.data.success) {
+        const confNum = response.data.data.confirmation_number;
+        setConfirmationNumber(confNum);
+        
+        // Reduce inventory in localStorage for immediate UI update
+        updateInventory();
+
+        setLoading(false);
+        setActiveStep((prev) => prev + 1);
+      } else {
+        setBookingError(response.data.message || 'Booking failed');
+        setLoading(false);
+      }
+    } catch (error) {
+      console.error('Booking error:', error);
+      if (error.response?.data?.message) {
+        setBookingError(error.response.data.message);
+      } else {
+        setBookingError('Failed to create booking. Please try again.');
+      }
       setLoading(false);
-      setActiveStep((prev) => prev + 1);
-    }, 2000);
+    }
   };
 
   const getIcon = () => {
@@ -369,8 +426,17 @@ const Booking = () => {
                     <Grid item xs={12}>
                       <TextField fullWidth label="Email" type="email" value={travelerInfo.email} onChange={(e) => setTravelerInfo({ ...travelerInfo, email: e.target.value })} required error={!!errors.email} helperText={errors.email} />
                     </Grid>
-                    <Grid item xs={12}>
+                    <Grid item xs={6}>
                       <TextField fullWidth label="Phone Number" value={travelerInfo.phone} onChange={(e) => setTravelerInfo({ ...travelerInfo, phone: e.target.value.replace(/\D/g, '').slice(0, 10) })} required error={!!errors.phone} helperText={errors.phone || '10 digits'} />
+                    </Grid>
+                    <Grid item xs={6}>
+                      <TextField 
+                        fullWidth 
+                        label="SSN" 
+                        value={travelerInfo.ssn} 
+                        disabled
+                        helperText="From your profile"
+                      />
                     </Grid>
                   </Grid>
                   

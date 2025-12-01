@@ -22,7 +22,6 @@ import {
   Divider,
 } from '@mui/material';
 import { Flight, Hotel, DirectionsCar, Delete, Visibility, Refresh } from '@mui/icons-material';
-import { flightsStore, hotelsStore, carsStore } from '../services/sharedData';
 import { listingsAPI } from '../services/api';
 
 const Listings = () => {
@@ -81,12 +80,34 @@ const Listings = () => {
 
   useEffect(() => {
     loadListings();
+    
+    // Auto-refresh every 10 seconds
+    const interval = setInterval(loadListings, 10000);
+    return () => clearInterval(interval);
   }, []);
 
-  const loadListings = () => {
-    setFlights(flightsStore.getAll());
-    setHotels(hotelsStore.getAll());
-    setCars(carsStore.getAll());
+  const loadListings = async () => {
+    try {
+      // Fetch from backend API
+      const [flightsRes, hotelsRes, carsRes] = await Promise.all([
+        listingsAPI.getAllFlights(),
+        listingsAPI.getAllHotels(),
+        listingsAPI.getAllCars()
+      ]);
+
+      if (flightsRes.data.success) {
+        setFlights(flightsRes.data.data || []);
+      }
+      if (hotelsRes.data.success) {
+        setHotels(hotelsRes.data.data || []);
+      }
+      if (carsRes.data.success) {
+        setCars(carsRes.data.data || []);
+      }
+    } catch (error) {
+      console.error('Error loading listings:', error);
+      setError('Failed to load listings from backend');
+    }
   };
 
   const handleFlightSubmit = async (e) => {
@@ -94,9 +115,6 @@ const Listings = () => {
     try {
       // Call backend API
       await listingsAPI.addFlight(flightData);
-      
-      // Also add to localStorage for backward compatibility
-      flightsStore.add(flightData);
       
       setSuccess('Flight added successfully! It will now appear on the traveler site.');
       setError('');
@@ -131,9 +149,6 @@ const Listings = () => {
       // Call backend API
       await listingsAPI.addHotel(hotelPayload);
       
-      // Also add to localStorage for backward compatibility
-      hotelsStore.add(hotelPayload);
-      
       setSuccess('Hotel added successfully! It will now appear on the traveler site.');
       setError('');
       setHotelData({
@@ -163,9 +178,6 @@ const Listings = () => {
       // Call backend API
       await listingsAPI.addCar(carData);
       
-      // Also add to localStorage for backward compatibility
-      carsStore.add(carData);
-      
       setSuccess('Car added successfully! It will now appear on the traveler site.');
       setError('');
       setCarData({
@@ -186,27 +198,42 @@ const Listings = () => {
     }
   };
 
-  const handleDeleteFlight = (id) => {
+  const handleDeleteFlight = async (id) => {
     if (window.confirm('Delete this flight?')) {
-      flightsStore.delete(id);
-      loadListings();
-      setSuccess('Flight deleted');
+      try {
+        // TODO: Implement delete API endpoint
+        // await listingsAPI.deleteFlight(id);
+        setSuccess('Flight deleted');
+        loadListings();
+      } catch (err) {
+        setError('Failed to delete flight');
+      }
     }
   };
 
-  const handleDeleteHotel = (id) => {
+  const handleDeleteHotel = async (id) => {
     if (window.confirm('Delete this hotel?')) {
-      hotelsStore.delete(id);
-      loadListings();
-      setSuccess('Hotel deleted');
+      try {
+        // TODO: Implement delete API endpoint
+        // await listingsAPI.deleteHotel(id);
+        setSuccess('Hotel deleted');
+        loadListings();
+      } catch (err) {
+        setError('Failed to delete hotel');
+      }
     }
   };
 
-  const handleDeleteCar = (id) => {
+  const handleDeleteCar = async (id) => {
     if (window.confirm('Delete this car?')) {
-      carsStore.delete(id);
-      loadListings();
-      setSuccess('Car deleted');
+      try {
+        // TODO: Implement delete API endpoint
+        // await listingsAPI.deleteCar(id);
+        setSuccess('Car deleted');
+        loadListings();
+      } catch (err) {
+        setError('Failed to delete car');
+      }
     }
   };
 

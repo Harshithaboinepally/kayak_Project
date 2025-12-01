@@ -16,6 +16,7 @@ const listingsRoutes = require('./routes/listingsRoutes');
 const usersRoutes = require('./routes/usersRoutes');
 const billingRoutes = require('./routes/billingRoutes');
 const analyticsRoutes = require('./routes/analyticsRoutes');
+const travelerRoutes = require('./routes/travelerRoutes');
 
 const app = express();
 const PORT = process.env.PORT || 5001;
@@ -72,6 +73,9 @@ app.use('/api/admin/listings', listingsRoutes);
 app.use('/api/admin/users', usersRoutes);
 app.use('/api/admin/billing', billingRoutes);
 app.use('/api/admin/analytics', analyticsRoutes);
+
+// Traveler routes (public, no admin auth required)
+app.use('/api/traveler', travelerRoutes);
 
 // 404 handler
 app.use(notFoundHandler);

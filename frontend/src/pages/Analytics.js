@@ -34,7 +34,7 @@ import {
   Area,
 } from 'recharts';
 import { Refresh } from '@mui/icons-material';
-import { analyticsStore, bookingsStore, billingStore, flightsStore, hotelsStore, usersStore } from '../services/sharedData';
+import { analyticsAPI, usersAPI, billingAPI, listingsAPI } from '../services/api';
 
 const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#8884d8', '#82ca9d', '#ffc658', '#ff7300', '#00C49F', '#FFBB28'];
 const BOOKING_TYPE_COLORS = { FLIGHT: '#0088FE', flights: '#0088FE', HOTEL: '#00C49F', hotels: '#00C49F', CAR: '#FFBB28', cars: '#FFBB28' };
@@ -63,22 +63,26 @@ const Analytics = () => {
     return () => clearInterval(interval);
   }, []);
 
-  const fetchAnalytics = () => {
+  const fetchAnalytics = async () => {
     setLoading(true);
     try {
-      // Get all data from shared stores
-      const bookings = bookingsStore.getAll();
-      const billing = billingStore.getAll();
-      const flights = flightsStore.getAll();
-      const hotels = hotelsStore.getAll();
-      const users = usersStore.getAll();
+      // Fetch real data from backend
+      const [usersRes, billingRes, flightsRes, hotelsRes, carsRes] = await Promise.all([
+        usersAPI.getAll(1, 1000),
+        billingAPI.getAll(1, 1000),
+        listingsAPI.getAllFlights(),
+        listingsAPI.getAllHotels(),
+        listingsAPI.getAllCars()
+      ]);
 
-      // Generate mock data if no bookings exist
-      if (bookings.length === 0) {
-        generateMockAnalytics();
-      } else {
-        generateRealAnalytics(bookings, billing, flights, hotels, users);
-      }
+      const users = usersRes.data.success ? usersRes.data.data.users : [];
+      const billing = billingRes.data.success ? billingRes.data.data.billing : [];
+      const flights = flightsRes.data.success ? flightsRes.data.data : [];
+      const hotels = hotelsRes.data.success ? hotelsRes.data.data : [];
+      const cars = carsRes.data.success ? carsRes.data.data : [];
+
+      // Generate analytics from real data
+      generateRealAnalytics(billing, flights, hotels, cars, users);
 
     } catch (error) {
       console.error('Error fetching analytics:', error);
@@ -182,13 +186,25 @@ const Analytics = () => {
     });
   };
 
-  const generateRealAnalytics = (bookings, billing, flights, hotels, users) => {
-    // Top 10 Properties by Revenue (using hotels and flights)
+  const generateRealAnalytics = (billing, flights, hotels, cars, users) => {
+    // Booking type data from billing
+    const bookingTypeCounts = {};
+    billing.forEach(bill => {
+      const type = bill.booking_type || 'UNKNOWN';
+      if (!bookingTypeCounts[type]) {
+        bookingTypeCounts[type] = { name: type, value: 0, count: 0 };
+      }
+      bookingTypeCounts[type].value += parseFloat(bill.total_amount || 0);
+      bookingTypeCounts[type].count += 1;
+    });
+    setBookingTypeData(Object.values(bookingTypeCounts));
+
+    // Top properties from flights and hotels
     const propertiesMap = {};
     
-    bookings.forEach(booking => {
-      const name = booking.name || booking.confirmationNumber || 'Unknown';
-      const price = parseFloat(booking.totalPrice || booking.total_price || 0);
+    billing.forEach(bill => {
+      const name = bill.booking_id || 'Unknown';
+      const price = parseFloat(bill.total_amount || 0);
       
       if (!propertiesMap[name]) {
         propertiesMap[name] = { property_name: name, total_revenue: 0, bookings: 0 };
@@ -216,34 +232,19 @@ const Analytics = () => {
     const cityData = Object.values(citiesMap).sort((a, b) => b.total_revenue - a.total_revenue).slice(0, 8);
     setCityRevenue(cityData.length > 0 ? cityData : generateMockAnalytics().mockCityRevenue);
 
-    // Booking Type Distribution
-    const typesMap = { FLIGHT: 0, flights: 0, HOTEL: 0, hotels: 0, CAR: 0, cars: 0 };
-    const typesCount = { FLIGHT: 0, flights: 0, HOTEL: 0, hotels: 0, CAR: 0, cars: 0 };
-    
-    bookings.forEach(booking => {
-      const type = (booking.type || booking.booking_type || 'FLIGHT').toUpperCase();
-      const normalizedType = type === 'FLIGHTS' ? 'FLIGHT' : type === 'HOTELS' ? 'HOTEL' : type === 'CARS' ? 'CAR' : type;
-      const price = parseFloat(booking.totalPrice || booking.total_price || 0);
-      typesMap[normalizedType] = (typesMap[normalizedType] || 0) + price;
-      typesCount[normalizedType] = (typesCount[normalizedType] || 0) + 1;
-    });
-    
-    const bookingTypes = Object.entries(typesMap)
-      .filter(([key, value]) => value > 0 && ['FLIGHT', 'HOTEL', 'CAR'].includes(key))
-      .map(([name, value]) => ({ name, value, count: typesCount[name] }));
-    setBookingTypeData(bookingTypes.length > 0 ? bookingTypes : generateMockAnalytics().mockBookingTypes);
+    // Booking Type Distribution (already set earlier, skip duplicate)
 
     // Monthly Revenue Trend
     const monthsMap = {};
     const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     
-    bookings.forEach(booking => {
-      const date = new Date(booking.createdAt || booking.created_at || Date.now());
+    billing.forEach(bill => {
+      const date = new Date(bill.created_at || Date.now());
       const monthName = months[date.getMonth()];
       if (!monthsMap[monthName]) {
         monthsMap[monthName] = 0;
       }
-      monthsMap[monthName] += parseFloat(booking.totalPrice || booking.total_price || 0);
+      monthsMap[monthName] += parseFloat(bill.total_amount || 0);
     });
     
     const monthlyData = months.map(month => ({
@@ -262,8 +263,8 @@ const Analytics = () => {
       { range: '$2000+', min: 2000, max: Infinity, count: 0 },
     ];
     
-    bookings.forEach(b => {
-      const price = parseFloat(b.totalPrice || b.total_price || 0);
+    billing.forEach(b => {
+      const price = parseFloat(b.total_amount || 0);
       const bucket = ranges.find(r => price >= r.min && price < r.max);
       if (bucket) bucket.count++;
     });
@@ -284,21 +285,24 @@ const Analytics = () => {
 
     // Top 5 Users
     const usersMap = {};
-    bookings.forEach(booking => {
-      const userId = booking.user_id || 'guest';
+    billing.forEach(bill => {
+      const userId = bill.user_id || 'guest';
       if (!usersMap[userId]) {
         usersMap[userId] = { bookings: 0, revenue: 0 };
       }
       usersMap[userId].bookings += 1;
-      usersMap[userId].revenue += parseFloat(booking.totalPrice || booking.total_price || 0);
+      usersMap[userId].revenue += parseFloat(bill.total_amount || 0);
     });
     
     const topUsersData = Object.entries(usersMap)
-      .map(([userId, data]) => ({
-        name: userId,
-        bookings: data.bookings,
-        revenue: data.revenue
-      }))
+      .map(([userId, data]) => {
+        const user = users.find(u => u.user_id === userId);
+        return {
+          name: user ? `${user.first_name} ${user.last_name}` : userId,
+          bookings: data.bookings,
+          revenue: data.revenue
+        };
+      })
       .sort((a, b) => b.revenue - a.revenue)
       .slice(0, 5)
       .map((user, index) => ({ ...user, rank: index + 1 }));
@@ -307,9 +311,9 @@ const Analytics = () => {
 
     // Activity Stats (based on real data)
     setActivityStats({
-      pageViews: bookings.length * 8 + users.length * 15,
-      buttonClicks: bookings.length * 5,
-      searches: bookings.length * 2,
+      pageViews: billing.length * 8 + users.length * 15,
+      buttonClicks: billing.length * 5,
+      searches: billing.length * 2,
       avgSession: 6.5
     });
   };

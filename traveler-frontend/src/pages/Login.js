@@ -11,7 +11,7 @@ import {
 } from '@mui/material';
 import { Login as LoginIcon } from '@mui/icons-material';
 import { useAuth } from '../context/AuthContext';
-import { authAPI } from '../services/api';
+import { travelerAPI } from '../services/api';
 
 const Login = () => {
   const navigate = useNavigate();
@@ -45,32 +45,27 @@ const Login = () => {
     }
 
     try {
-      // Try API login first
-      const response = await authAPI.login(formData);
-      const { user, token } = response.data.data;
-      login(user, token);
-      navigate('/');
-    } catch (err) {
-      // For demo purposes - check against stored users in localStorage
-      const storedUsers = JSON.parse(localStorage.getItem('registeredUsers') || '[]');
-      const user = storedUsers.find(u => u.email === formData.email);
-      
-      if (user) {
-        if (user.password === formData.password) {
-          const userData = {
-            user_id: user.user_id,
-            email: user.email,
-            first_name: user.first_name,
-            last_name: user.last_name,
-            phone: user.phone,
-          };
-          login(userData, 'token-' + user.user_id);
-          navigate('/');
-        } else {
-          setError('Invalid password. Please try again.');
-        }
+      // Login via backend API
+      const response = await travelerAPI.login({
+        email: formData.email,
+        password: formData.password
+      });
+
+      if (response.data.success) {
+        const userData = response.data.data;
+        login(userData, 'token-' + userData.user_id);
+        navigate('/');
       } else {
-        setError('No account found with this email. Please sign up first.');
+        setError(response.data.message || 'Login failed');
+      }
+    } catch (error) {
+      console.error('Login error:', error);
+      if (error.response?.status === 401) {
+        setError('Invalid email or password');
+      } else if (error.response?.data?.message) {
+        setError(error.response.data.message);
+      } else {
+        setError('Login failed. Please try again.');
       }
     } finally {
       setLoading(false);
