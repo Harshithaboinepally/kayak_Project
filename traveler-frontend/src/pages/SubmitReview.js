@@ -1,22 +1,39 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { Box, Container, Paper, Typography, TextField, MenuItem, Button, Rating, Grid, Alert } from '@mui/material';
 import { travelerAPI } from '../services/api';
+import { useAuth } from '../context/AuthContext';
 
 const SubmitReview = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+  const { user } = useAuth();
   const listingType = (searchParams.get('type') || '').toUpperCase();
   const listingId = searchParams.get('id') || '';
+  const bookingId = searchParams.get('bookingId') || '';
 
   const [form, setForm] = useState({
-    user_id: '', // SSN format expected by backend validator
-    user_name: '',
-    booking_id: '',
+    user_id: user?.user_id || '', // SSN format expected by backend validator
+    user_name: user ? `${user.first_name} ${user.last_name}` : '',
+    booking_id: bookingId,
     rating: 5,
     title: '',
     review_text: '',
   });
+
+  // Update form when user data is available
+  useEffect(() => {
+    if (user) {
+      setForm(prev => ({
+        ...prev,
+        user_id: user.user_id,
+        user_name: `${user.first_name} ${user.last_name}`,
+      }));
+    }
+    if (bookingId) {
+      setForm(prev => ({ ...prev, booking_id: bookingId }));
+    }
+  }, [user, bookingId]);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');

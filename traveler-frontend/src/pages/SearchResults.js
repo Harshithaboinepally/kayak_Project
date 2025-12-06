@@ -217,7 +217,7 @@ const SearchResults = () => {
           Reviews {aggregate?.avgRating ? `(Avg ${aggregate.avgRating.toFixed(1)} / 5 • ${aggregate.totalReviews} total)` : ''}
         </Typography>
           <Box sx={{ display: "flex", justifyContent: "flex-end", mb: 1 }}>
-            <Button size="small" variant="outlined" onClick={() => navigate(`/submit-review?type=&id=`)}>Write a review</Button>
+            <Button size="small" variant="outlined" onClick={() => navigate(`/submit-review?type=${listingType}&id=${id}`)}>Write a review</Button>
           </Box>
         {(!reviews || reviews.length === 0) ? (
           <Typography variant="body2" color="text.secondary">No reviews yet.</Typography>
@@ -429,6 +429,22 @@ const SearchResults = () => {
     fetchData();
   }, [type, fromCity, toCity, carLocation, minSeats, tripType, priceRange, sortBy]);
 
+  // Load images for all hotels and cars when results change
+  useEffect(() => {
+    const loadAllImages = async () => {
+      if (type === 'hotels' && results.length > 0) {
+        for (const hotel of results) {
+          await loadImages('HOTEL', hotel.id);
+        }
+      } else if (type === 'cars' && results.length > 0) {
+        for (const car of results) {
+          await loadImages('CAR', car.id);
+        }
+      }
+    };
+    loadAllImages();
+  }, [results, type]);
+
   const handleBooking = (item, provider, itemType) => {
     // Store selected booking info
     const bookingData = {
@@ -588,11 +604,27 @@ const SearchResults = () => {
 
   const renderHotelCard = (hotel) => {
     const hasRooms = hotel.roomsAvailable > 0;
+    const hotelImages = imagesMap[`HOTEL:${hotel.id}`] || [];
     
     return (
       <Card key={hotel.id} sx={{ mb: 2, opacity: hasRooms ? 1 : 0.6 }} className="card-hover">
         <CardContent>
           <Grid container spacing={2} alignItems="center">
+            <Grid item xs={12} md={2}>
+              {hotelImages.length > 0 ? (
+                <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>
+                  {hotelImages.slice(0, 2).map((img, idx) => (
+                    <Box key={img._id} sx={{ width: idx === 0 ? '100%' : '48%', height: idx === 0 ? 100 : 48, borderRadius: 1, overflow: 'hidden' }}>
+                      <img src={img.url} alt={img.caption || 'Hotel'} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                    </Box>
+                  ))}
+                </Box>
+              ) : (
+                <Box sx={{ width: '100%', height: 100, bgcolor: 'grey.200', borderRadius: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <Hotel sx={{ fontSize: 40, color: 'grey.400' }} />
+                </Box>
+              )}
+            </Grid>
             <Grid item xs={12} md={5}>
               <Typography variant="h6" fontWeight={600}>{hotel.name}</Typography>
               <Typography variant="body2" color="text.secondary">{hotel.location}</Typography>
@@ -613,7 +645,7 @@ const SearchResults = () => {
                 {hotel.roomsAvailable} rooms available
               </Typography>
             </Grid>
-            <Grid item xs={6} md={3}>
+            <Grid item xs={6} md={2}>
               <Typography variant="body2" color="text.secondary">
                 from {hotel.providers.length} providers
               </Typography>
@@ -622,12 +654,12 @@ const SearchResults = () => {
               </Typography>
               <Typography variant="body2" color="text.secondary">per night</Typography>
             </Grid>
-            <Grid item xs={6} md={4}>
+            <Grid item xs={6} md={3}>
               <Button 
                 variant="contained" 
                 fullWidth 
                 endIcon={<ExpandMore />}
-                onClick={() => setExpandedId(expandedId === hotel.id ? null : hotel.id)}
+                onClick={() => handleExpand('HOTEL', hotel.id)}
                 disabled={!hasRooms}
               >
                 {hasRooms ? `Compare ${hotel.providers.length} Deals` : 'No Rooms'}
@@ -675,11 +707,27 @@ const SearchResults = () => {
 
   const renderCarCard = (car) => {
     const hasCars = car.carsAvailable > 0;
+    const carImages = imagesMap[`CAR:${car.id}`] || [];
     
     return (
       <Card key={car.id} sx={{ mb: 2, opacity: hasCars ? 1 : 0.6 }} className="card-hover">
         <CardContent>
           <Grid container spacing={2} alignItems="center">
+            <Grid item xs={12} md={2}>
+              {carImages.length > 0 ? (
+                <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>
+                  {carImages.slice(0, 2).map((img, idx) => (
+                    <Box key={img._id} sx={{ width: idx === 0 ? '100%' : '48%', height: idx === 0 ? 100 : 48, borderRadius: 1, overflow: 'hidden' }}>
+                      <img src={img.url} alt={img.caption || 'Car'} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                    </Box>
+                  ))}
+                </Box>
+              ) : (
+                <Box sx={{ width: '100%', height: 100, bgcolor: 'grey.200', borderRadius: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <DirectionsCar sx={{ fontSize: 40, color: 'grey.400' }} />
+                </Box>
+              )}
+            </Grid>
             <Grid item xs={12} md={4}>
               <Typography variant="h6" fontWeight={600}>{car.type}</Typography>
               <Typography variant="body2" color="text.secondary">{car.model}</Typography>
@@ -692,7 +740,7 @@ const SearchResults = () => {
                 {car.carsAvailable} cars available
               </Typography>
             </Grid>
-            <Grid item xs={6} md={3}>
+            <Grid item xs={6} md={2}>
               <Typography variant="body2" color="text.secondary">
                 from {car.providers.length} rental companies
               </Typography>
@@ -701,9 +749,10 @@ const SearchResults = () => {
               </Typography>
               <Typography variant="body2" color="text.secondary">per day</Typography>
             </Grid>
-            <Grid item xs={6} md={5}>
+            <Grid item xs={6} md={4}>
               <Button 
                 variant="contained" 
+                fullWidth
                 endIcon={<ExpandMore />}
                 onClick={() => handleExpand('CAR', car.id)}
                 disabled={!hasCars}

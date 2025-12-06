@@ -267,9 +267,41 @@ const Booking = () => {
     setBookingError('');
     
     try {
+      let userId = user?.user_id;
+      
+      // If no user is logged in, create a guest user
+      if (!userId) {
+        try {
+          const guestData = {
+            first_name: travelerInfo.firstName,
+            last_name: travelerInfo.lastName,
+            email: travelerInfo.email,
+            password: 'Guest@' + Date.now(), // Auto-generated password
+            phone: travelerInfo.phone || null
+          };
+          
+          const registerResponse = await travelerAPI.register(guestData);
+          if (registerResponse.data.success) {
+            userId = registerResponse.data.data.user_id;
+            // Optionally auto-login the guest user
+            // login(registerResponse.data.data, 'guest-token');
+          } else {
+            // User might already exist, try to proceed anyway
+            setBookingError('Please log in or use a different email');
+            setLoading(false);
+            return;
+          }
+        } catch (regError) {
+          console.error('Guest registration error:', regError);
+          setBookingError('Failed to create guest account. Please try logging in.');
+          setLoading(false);
+          return;
+        }
+      }
+      
       // Prepare booking data for backend
       const bookingData = {
-        user_id: user.user_id,
+        user_id: userId,
         booking_type: type.toUpperCase().slice(0, -1), // 'flights' -> 'FLIGHT'
         reference_id: id,
         provider_name: providerName,
@@ -540,8 +572,16 @@ const Booking = () => {
                     A confirmation email has been sent to {travelerInfo.email}
                   </Typography>
                   <Alert severity="success" sx={{ mt: 3, maxWidth: 400, mx: 'auto' }}>
-                    This booking is saved to your account: {user.email}
+                    This booking is saved to your account: {user?.email || travelerInfo.email}
                   </Alert>
+                  <Box sx={{ mt: 3, display: 'flex', gap: 2, justifyContent: 'center' }}>
+                    <Button 
+                      variant="outlined" 
+                      onClick={() => navigate(`/submit-review?type=${type.toUpperCase().slice(0, -1)}&id=${id}&bookingId=${confirmationNumber}`)}
+                    >
+                      Leave a Review
+                    </Button>
+                  </Box>
                 </Box>
               )}
 
@@ -646,19 +686,21 @@ const Booking = () => {
             </Card>
             
             {/* Logged in user info */}
-            <Card sx={{ mt: 2 }}>
-              <CardContent>
-                <Typography variant="subtitle2" color="text.secondary" gutterBottom>
-                  Booking as:
-                </Typography>
-                <Typography fontWeight={500}>
-                  {user.first_name} {user.last_name}
-                </Typography>
-                <Typography variant="body2" color="text.secondary">
-                  {user.email}
-                </Typography>
-              </CardContent>
-            </Card>
+            {user && (
+              <Card sx={{ mt: 2 }}>
+                <CardContent>
+                  <Typography variant="subtitle2" color="text.secondary" gutterBottom>
+                    Booking as:
+                  </Typography>
+                  <Typography fontWeight={500}>
+                    {user.first_name} {user.last_name}
+                  </Typography>
+                  <Typography variant="body2" color="text.secondary">
+                    {user.email}
+                  </Typography>
+                </CardContent>
+              </Card>
+            )}
           </Grid>
         </Grid>
       </Container>
