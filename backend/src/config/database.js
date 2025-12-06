@@ -3,9 +3,9 @@ const mongoose = require('mongoose');
 require('dotenv').config();
 
 // MySQL Connection Pool
-const mysqlPool = mysql.createPool({
+const mysqlConfig = {
   host: process.env.MYSQL_HOST || 'localhost',
-  port: process.env.MYSQL_PORT || 3306,
+  port: Number(process.env.MYSQL_PORT || 3306),
   user: process.env.MYSQL_USER || 'root',
   password: process.env.MYSQL_PASSWORD || '',
   database: process.env.MYSQL_DATABASE || 'kayak_admin',
@@ -14,7 +14,16 @@ const mysqlPool = mysql.createPool({
   queueLimit: 0,
   enableKeepAlive: true,
   keepAliveInitialDelay: 0
+};
+
+console.log('🔧 MySQL config:', {
+  host: mysqlConfig.host,
+  port: mysqlConfig.port,
+  user: mysqlConfig.user,
+  database: mysqlConfig.database
 });
+
+const mysqlPool = mysql.createPool(mysqlConfig);
 
 // MongoDB Connection
 const connectMongoDB = async () => {
@@ -40,7 +49,12 @@ const testMySQLConnection = async () => {
     console.log('✅ MySQL Connected Successfully');
     connection.release();
   } catch (error) {
-    console.error('❌ MySQL Connection Error:', error.message);
+    console.error('❌ MySQL Connection Error:', error.message, {
+      host: mysqlConfig.host,
+      port: mysqlConfig.port,
+      user: mysqlConfig.user,
+      database: mysqlConfig.database
+    });
     process.exit(1);
   }
 };

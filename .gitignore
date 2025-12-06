@@ -33,3 +33,22 @@ coverage/
 # Cache
 .cache/
 **/.cache/
+
+# Unnecessary documentation
+*GUIDE*.md
+!SETUP_GUIDE.md
+PROJECT_DEFENSE_GUIDE.md
+TECHNICAL_PRESENTATION_GUIDE.md
+ARCHITECTURE_DIAGRAMS.md
+ACCESS_DENIED_FIX.md
+KAFKA_IMPLEMENTATION_GUIDE.md
+AI_SERVICE_IMPLEMENTATION_GUIDE.md
+DEPLOYMENT_CONFIG_GUIDE.md
+
+# Test reports
+backend/tests/jmeter-report/
+backend/tests/jmeter-report-realistic/
+
+# Uploads
+uploads/
+backend/uploads/

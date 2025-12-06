@@ -36,8 +36,20 @@ import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns';
 const popularCities = [
   'New York', 'Los Angeles', 'Chicago', 'San Francisco', 'Miami',
   'Las Vegas', 'Seattle', 'Boston', 'Denver', 'Austin',
-  'San Jose', 'Dallas', 'Atlanta', 'Phoenix', 'Orlando'
+  'San Jose', 'Dallas', 'Atlanta', 'Phoenix', 'Orlando',
+  'Philadelphia', 'Houston', 'San Diego', 'Portland', 'Nashville',
+  'New Orleans', 'Tampa', 'San Antonio', 'Charlotte', 'Columbus'
 ];
+
+const US_STATES = [
+  'AL - Alabama','AK - Alaska','AZ - Arizona','AR - Arkansas','CA - California','CO - Colorado','CT - Connecticut','DE - Delaware','FL - Florida','GA - Georgia',
+  'HI - Hawaii','ID - Idaho','IL - Illinois','IN - Indiana','IA - Iowa','KS - Kansas','KY - Kentucky','LA - Louisiana','ME - Maine','MD - Maryland',
+  'MA - Massachusetts','MI - Michigan','MN - Minnesota','MS - Mississippi','MO - Missouri','MT - Montana','NE - Nebraska','NV - Nevada','NH - New Hampshire','NJ - New Jersey',
+  'NM - New Mexico','NY - New York','NC - North Carolina','ND - North Dakota','OH - Ohio','OK - Oklahoma','OR - Oregon','PA - Pennsylvania','RI - Rhode Island','SC - South Carolina',
+  'SD - South Dakota','TN - Tennessee','TX - Texas','UT - Utah','VT - Vermont','VA - Virginia','WA - Washington','WV - West Virginia','WI - Wisconsin','WY - Wyoming','DC - District of Columbia'
+];
+
+const allLocationOptions = [...US_STATES, ...popularCities];
 
 const popularDestinations = [
   { city: 'New York', image: 'https://images.unsplash.com/photo-1496442226666-8d4d0e62e6e9?w=400', price: 199 },
@@ -203,7 +215,7 @@ const Home = () => {
                   <Grid container spacing={2}>
                     <Grid item xs={12} md={3}>
                       <Autocomplete
-                        options={popularCities}
+                        options={allLocationOptions}
                         value={flightSearch.from}
                         onChange={(e, v) => setFlightSearch({ ...flightSearch, from: v || '' })}
                         renderInput={(params) => (
@@ -221,7 +233,7 @@ const Home = () => {
                     </Grid>
                     <Grid item xs={12} md={3}>
                       <Autocomplete
-                        options={popularCities}
+                        options={allLocationOptions}
                         value={flightSearch.to}
                         onChange={(e, v) => setFlightSearch({ ...flightSearch, to: v || '' })}
                         renderInput={(params) => (
@@ -294,7 +306,7 @@ const Home = () => {
                 <Grid container spacing={2}>
                   <Grid item xs={12} md={4}>
                     <Autocomplete
-                      options={popularCities}
+                      options={allLocationOptions}
                       value={hotelSearch.destination}
                       onChange={(e, v) => setHotelSearch({ ...hotelSearch, destination: v || '' })}
                       renderInput={(params) => (
@@ -361,7 +373,7 @@ const Home = () => {
                 <Grid container spacing={2}>
                   <Grid item xs={12} md={3}>
                     <Autocomplete
-                      options={popularCities}
+                      options={allLocationOptions}
                       value={carSearch.location}
                       onChange={(e, v) => setCarSearch({ ...carSearch, location: v || '' })}
                       renderInput={(params) => (

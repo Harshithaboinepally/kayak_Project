@@ -32,7 +32,7 @@ import {
   AirlineSeatReclineNormal,
   Warning,
 } from '@mui/icons-material';
-import { listingsAPI } from '../services/api';
+import { listingsAPI, travelerAPI } from '../services/api';
 
 // Initialize flights data in localStorage if not exists
 const initializeFlightsData = () => {
@@ -163,6 +163,78 @@ const SearchResults = () => {
   const [expandedId, setExpandedId] = useState(null);
   const [passengers, setPassengers] = useState(passengersParam);
   const [noResults, setNoResults] = useState(false);
+  const [expandedType, setExpandedType] = useState(null); // 'FLIGHT' | 'HOTEL' | 'CAR'
+  const [reviewsMap, setReviewsMap] = useState({}); // key `${type}:${id}` -> {aggregate, reviews}
+  const [imagesMap, setImagesMap] = useState({}); // key `${type}:${id}` -> images array
+
+  const loadReviews = async (listingType, listingId) => {
+    const key = `${listingType}:${listingId}`;
+    if (reviewsMap[key]) return;
+    try {
+      const resp = await travelerAPI.getReviewsByListing(listingType, listingId);
+      setReviewsMap(prev => ({ ...prev, [key]: { aggregate: resp.data.aggregate, reviews: resp.data.data } }));
+    } catch (e) {
+      console.warn('Failed to load reviews', e);
+    }
+  };
+
+  const handleExpand = async (listingType, id) => {
+    const newId = expandedId === id ? null : id;
+    setExpandedId(newId);
+    setExpandedType(newId ? listingType : null);
+    if (newId) {
+      await Promise.all([
+        loadReviews(listingType, id),
+        loadImages(listingType, id),
+      ]);
+    }
+  };
+
+  const loadImages = async (listingType, id) => {
+    const key = `${listingType}:${id}`;
+    if (imagesMap[key]) return;
+    try {
+      if (listingType === 'HOTEL') {
+        const resp = await listingsAPI.getHotelImages(id);
+        setImagesMap(prev => ({ ...prev, [key]: resp.data?.data || [] }));
+      } else if (listingType === 'CAR') {
+        const resp = await listingsAPI.getCarImages(id);
+        setImagesMap(prev => ({ ...prev, [key]: resp.data?.data || [] }));
+      }
+    } catch (e) {
+      // non-fatal
+    }
+  };
+
+  const renderReviews = (listingType, id) => {
+    const key = `${listingType}:${id}`;
+    const data = reviewsMap[key];
+    if (!data) return null;
+    const { aggregate, reviews } = data;
+    return (
+      <Box sx={{ mt: 3 }}>
+        <Typography variant="subtitle1" fontWeight={600} sx={{ mb: 1 }}>
+          Reviews {aggregate?.avgRating ? `(Avg ${aggregate.avgRating.toFixed(1)} / 5 • ${aggregate.totalReviews} total)` : ''}
+        </Typography>
+          <Box sx={{ display: "flex", justifyContent: "flex-end", mb: 1 }}>
+            <Button size="small" variant="outlined" onClick={() => navigate(`/submit-review?type=&id=`)}>Write a review</Button>
+          </Box>
+        {(!reviews || reviews.length === 0) ? (
+          <Typography variant="body2" color="text.secondary">No reviews yet.</Typography>
+        ) : (
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+            {reviews.slice(0,3).map((r) => (
+              <Paper key={r.review_id} sx={{ p: 1.5 }}>
+                <Typography variant="body2" fontWeight={600}>{r.user_name} • {r.rating}★</Typography>
+                {r.title && (<Typography variant="body2" color="text.secondary">{r.title}</Typography>)}
+                <Typography variant="body2">{r.review_text}</Typography>
+              </Paper>
+            ))}
+          </Box>
+        )}
+      </Box>
+    );
+  };
 
   useEffect(() => {
     const fetchData = async () => {
@@ -173,10 +245,12 @@ const SearchResults = () => {
       let returnResults = [];
       
       try {
+        const mappedSort = sortBy === 'price' ? 'price_asc' : (sortBy === 'price_desc' ? 'price_desc' : undefined);
+        const commonParams = { minPrice: priceRange[0], maxPrice: priceRange[1], sortBy: mappedSort };
         
         if (type === 'flights') {
           // Fetch from backend API
-          const backendResponse = await listingsAPI.getAllFlights();
+          const backendResponse = await listingsAPI.getAllFlights(commonParams);
           const backendFlights = backendResponse.data.data || [];
           
           // Convert backend format to traveler format
@@ -216,6 +290,16 @@ const SearchResults = () => {
             const matchTo = !toCity || f.to.toLowerCase() === toCity.toLowerCase();
             return matchFrom && matchTo;
           });
+
+          // Apply price range filter to merged list
+          filteredResults = filteredResults.filter(f => {
+            const price = getBestPrice(f.providers);
+            return price >= priceRange[0] && price <= priceRange[1];
+          });
+
+          // Apply sort if requested
+          if (mappedSort === 'price_asc') filteredResults.sort((a,b)=>getBestPrice(a.providers)-getBestPrice(b.providers));
+          if (mappedSort === 'price_desc') filteredResults.sort((a,b)=>getBestPrice(b.providers)-getBestPrice(a.providers));
           
           // For round trip, also get return flights (destination → origin)
           if (tripType === 'roundtrip' && fromCity && toCity) {
@@ -230,7 +314,7 @@ const SearchResults = () => {
           }
         } else if (type === 'hotels') {
           // Fetch from backend API
-          const backendResponse = await listingsAPI.getAllHotels();
+          const backendResponse = await listingsAPI.getAllHotels(commonParams);
           const backendHotels = backendResponse.data.data || [];
           
           // Convert backend format to traveler format
@@ -256,12 +340,19 @@ const SearchResults = () => {
           const allHotels = [...formattedBackendHotels, ...mockHotels];
           
           // Filter by city
-          filteredResults = allHotels.filter(h => {
-            return !toCity || h.city.toLowerCase() === toCity.toLowerCase();
+          filteredResults = allHotels.filter(h => !toCity || h.city.toLowerCase() === toCity.toLowerCase());
+
+          // Apply price filter and sort
+          filteredResults = filteredResults.filter(h => {
+            const price = getBestPrice(h.providers);
+            return price >= priceRange[0] && price <= priceRange[1];
           });
+          if (mappedSort === 'price_asc') filteredResults.sort((a,b)=>getBestPrice(a.providers)-getBestPrice(b.providers));
+          if (mappedSort === 'price_desc') filteredResults.sort((a,b)=>getBestPrice(b.providers)-getBestPrice(a.providers));
+          if (sortBy === 'rating') filteredResults.sort((a,b)=> (b.rating||0) - (a.rating||0));
         } else if (type === 'cars') {
           // Fetch from backend API
-          const backendResponse = await listingsAPI.getAllCars();
+          const backendResponse = await listingsAPI.getAllCars(commonParams);
           const backendCars = backendResponse.data.data || [];
           
           // Convert backend format to traveler format
@@ -293,6 +384,10 @@ const SearchResults = () => {
             const matchesSeats = c.passengerCapacity >= minSeats;
             return matchesLocation && matchesPrice && matchesSeats;
           });
+
+          // Sort cars
+          if (mappedSort === 'price_asc') filteredResults.sort((a,b)=>getBestPrice(a.providers)-getBestPrice(b.providers));
+          if (mappedSort === 'price_desc') filteredResults.sort((a,b)=>getBestPrice(b.providers)-getBestPrice(a.providers));
         }
         
         if (filteredResults.length === 0) {
@@ -332,7 +427,7 @@ const SearchResults = () => {
     };
     
     fetchData();
-  }, [type, fromCity, toCity, carLocation, minPrice, maxPrice, minSeats, tripType]);
+  }, [type, fromCity, toCity, carLocation, minSeats, tripType, priceRange, sortBy]);
 
   const handleBooking = (item, provider, itemType) => {
     // Store selected booking info
@@ -420,7 +515,7 @@ const SearchResults = () => {
                 variant="contained" 
                 fullWidth 
                 endIcon={<ExpandMore />}
-                onClick={() => setExpandedId(expandedId === flight.id ? null : flight.id)}
+                onClick={() => handleExpand('FLIGHT', flight.id)}
                 disabled={!hasSeats}
               >
                 {hasSeats ? `Compare ${flight.providers.length} Deals` : 'Sold Out'}
@@ -483,6 +578,7 @@ const SearchResults = () => {
                   </Grid>
                 ))}
               </Grid>
+              {renderReviews('FLIGHT', flight.id)}
             </Box>
           )}
         </CardContent>
@@ -541,6 +637,17 @@ const SearchResults = () => {
 
           {expandedId === hotel.id && hasRooms && (
             <Box sx={{ mt: 3, pt: 2, borderTop: '1px solid', borderColor: 'divider' }}>
+              {(imagesMap[`HOTEL:${hotel.id}`] || []).length > 0 && (
+                <Grid container spacing={2} sx={{ mb: 2 }}>
+                  {(imagesMap[`HOTEL:${hotel.id}`] || []).slice(0,6).map((img) => (
+                    <Grid item xs={6} sm={4} md={2} key={img._id}>
+                      <Paper sx={{ overflow: 'hidden', borderRadius: 1 }}>
+                        <img src={img.url} alt={img.caption || img.type} style={{ width: '100%', height: 100, objectFit: 'cover' }} />
+                      </Paper>
+                    </Grid>
+                  ))}
+                </Grid>
+              )}
               <Grid container spacing={2}>
                 {hotel.providers
                   .sort((a, b) => a.price - b.price)
@@ -558,6 +665,7 @@ const SearchResults = () => {
                   </Grid>
                 ))}
               </Grid>
+                          {renderReviews('HOTEL', hotel.id)}
             </Box>
           )}
         </CardContent>
@@ -597,7 +705,7 @@ const SearchResults = () => {
               <Button 
                 variant="contained" 
                 endIcon={<ExpandMore />}
-                onClick={() => setExpandedId(expandedId === car.id ? null : car.id)}
+                onClick={() => handleExpand('CAR', car.id)}
                 disabled={!hasCars}
               >
                 {hasCars ? `Compare ${car.providers.length} Rentals` : 'Not Available'}
@@ -607,6 +715,17 @@ const SearchResults = () => {
 
           {expandedId === car.id && hasCars && (
             <Box sx={{ mt: 3, pt: 2, borderTop: '1px solid', borderColor: 'divider' }}>
+              {(imagesMap[`CAR:${car.id}`] || []).length > 0 && (
+                <Grid container spacing={2} sx={{ mb: 2 }}>
+                  {(imagesMap[`CAR:${car.id}`] || []).slice(0,6).map((img) => (
+                    <Grid item xs={6} sm={4} md={2} key={img._id}>
+                      <Paper sx={{ overflow: 'hidden', borderRadius: 1 }}>
+                        <img src={img.url} alt={img.caption || img.type} style={{ width: '100%', height: 100, objectFit: 'cover' }} />
+                      </Paper>
+                    </Grid>
+                  ))}
+                </Grid>
+              )}
               <Grid container spacing={2}>
                 {car.providers
                   .sort((a, b) => a.price - b.price)
@@ -623,6 +742,15 @@ const SearchResults = () => {
                   </Grid>
                 ))}
               </Grid>
+              <Box sx={{ mt: 2 }}>
+                <Typography variant="subtitle2" color="text.secondary" sx={{ mb: 1 }}>Locations</Typography>
+                <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
+                  {car.cities.map((city, i) => (
+                    <Chip key={i} label={city} size="small" />
+                  ))}
+                </Box>
+              </Box>
+              {renderReviews('CAR', car.id)}
             </Box>
           )}
         </CardContent>

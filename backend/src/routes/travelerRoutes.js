@@ -1,6 +1,8 @@
 const express = require('express');
 const router = express.Router();
 const travelerController = require('../controllers/travelerController');
+const reviewsController = require('../controllers/reviewsController');
+const { validateReview } = require('../middleware/validation');
 
 // Public routes (no authentication required for travelers)
 
@@ -18,5 +20,10 @@ router.get('/bookings/:userId', travelerController.getUserBookings);
 
 // Cancel booking
 router.put('/bookings/:bookingId/cancel', travelerController.cancelBooking);
+
+// Reviews
+router.post('/reviews', validateReview, reviewsController.createReview);
+router.get('/reviews/:listingType/:listingId', reviewsController.getReviewsByListing);
+router.get('/reviews/user/:userId', reviewsController.getReviewsByUser);
 
 module.exports = router;

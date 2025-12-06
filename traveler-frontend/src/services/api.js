@@ -1,7 +1,7 @@
 import axios from 'axios';
 
-const API_BASE_URL = 'http://localhost:5001/api/admin';
-const TRAVELER_API_BASE_URL = 'http://localhost:5001/api/traveler';
+const API_BASE_URL = (process.env.REACT_APP_API_BASE || 'http://localhost:5001') + '/api/admin';
+const TRAVELER_API_BASE_URL = (process.env.REACT_APP_API_BASE || 'http://localhost:5001') + '/api/traveler';
 
 const api = axios.create({
   baseURL: API_BASE_URL,
@@ -19,9 +19,12 @@ const travelerApi = axios.create({
 
 // Listings APIs (public endpoints)
 export const listingsAPI = {
-  getAllFlights: () => api.get('/listings/flights'),
-  getAllHotels: () => api.get('/listings/hotels'),
-  getAllCars: () => api.get('/listings/cars'),
+  getAllFlights: (params) => api.get('/listings/flights', { params }),
+  getAllHotels: (params) => api.get('/listings/hotels', { params }),
+  getAllCars: (params) => api.get('/listings/cars', { params }),
+  // Images (public reads)
+  getHotelImages: (hotelId) => api.get(`/listings/hotel/${hotelId}/images`),
+  getCarImages: (carId) => api.get(`/listings/car/${carId}/images`),
 };
 
 // Traveler APIs (user registration, login, bookings)
@@ -32,9 +35,13 @@ export const travelerAPI = {
   getUserBookings: (userId) => travelerApi.get(`/bookings/${userId}`),
   cancelBooking: (bookingId) => travelerApi.put(`/bookings/${bookingId}/cancel`),
   // Listings access for travelers
-  getAllFlights: () => api.get('/listings/flights'),
-  getAllHotels: () => api.get('/listings/hotels'),
-  getAllCars: () => api.get('/listings/cars'),
+  getAllFlights: (params) => api.get('/listings/flights', { params }),
+  getAllHotels: (params) => api.get('/listings/hotels', { params }),
+  getAllCars: (params) => api.get('/listings/cars', { params }),
+  // Reviews
+  createReview: (payload) => travelerApi.post('/reviews', payload),
+  getReviewsByListing: (listingType, listingId) => travelerApi.get(`/reviews/${listingType}/${listingId}`),
+  getReviewsByUser: (userId) => travelerApi.get(`/reviews/user/${userId}`),
 };
 
 export default api;

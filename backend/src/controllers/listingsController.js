@@ -1,5 +1,8 @@
 const { mysqlPool } = require('../config/database');
 const { getKafkaProducer } = require('../config/kafka');
+const mongoose = require('mongoose');
+const { HotelDetails } = require('../models/Hotel');
+const { CarDetails } = require('../models/Car');
 
 // Add Flight
 const addFlight = async (req, res) => {
@@ -17,6 +20,31 @@ const addFlight = async (req, res) => {
       return res.status(400).json({ message: 'Missing required fields' });
     }
 
+    // Normalize DATETIME and numeric fields
+    const toMysqlDateTime = (val) => {
+      const d = new Date(val);
+      if (isNaN(d.getTime())) return null;
+      const yyyy = d.getFullYear();
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const dd = String(d.getDate()).padStart(2, '0');
+      const HH = String(d.getHours()).padStart(2, '0');
+      const MM = String(d.getMinutes()).padStart(2, '0');
+      const SS = String(d.getSeconds()).padStart(2, '0');
+      return `${yyyy}-${mm}-${dd} ${HH}:${MM}:${SS}`;
+    };
+
+// (moved updateHotel/updateFlight below getAllHotels)
+    const depDT = toMysqlDateTime(departure_datetime);
+    const arrDT = toMysqlDateTime(arrival_datetime);
+    const durationInt = duration != null ? parseInt(duration, 10) : null;
+    const priceNum = ticket_price != null ? Number(ticket_price) : null;
+    const totalSeatsInt = total_seats != null ? parseInt(total_seats, 10) : null;
+    const availableSeatsInt = available_seats != null ? parseInt(available_seats, 10) : null;
+
+    if (!depDT || !arrDT) {
+      return res.status(400).json({ message: 'Invalid date format for departure/arrival' });
+    }
+
     await connection.execute(
       `
         INSERT INTO flights (
@@ -27,8 +55,8 @@ const addFlight = async (req, res) => {
       `,
       [
         flight_id, airline_name, departure_airport, arrival_airport,
-        departure_datetime, arrival_datetime, duration, flight_class,
-        ticket_price, total_seats, available_seats
+        depDT, arrDT, durationInt, flight_class,
+        priceNum, totalSeatsInt, availableSeatsInt
       ]
     );
 
@@ -66,13 +94,72 @@ const addFlight = async (req, res) => {
   }
 };
 
+// Update Car
+const updateCar = async (req, res) => {
+  const connection = await mysqlPool.getConnection();
+  try {
+    const { id } = req.params;
+    const {
+      car_type, company_name, model, year,
+      transmission_type, seats, daily_rental_price,
+      availability_status, pickup_location, city, state
+    } = req.body;
+
+    const sql = `
+      UPDATE cars SET
+        car_type = ?,
+        company_name = ?,
+        model = ?,
+        year = ?,
+        transmission_type = ?,
+        seats = ?,
+        daily_rental_price = ?,
+        availability_status = ?,
+        pickup_location = ?,
+        city = ?,
+        state = ?
+      WHERE car_id = ?
+    `;
+
+    await connection.execute(sql, [
+      car_type,
+      company_name,
+      model,
+      year || null,
+      transmission_type || 'Automatic',
+      seats || 5,
+      daily_rental_price,
+      availability_status || 'AVAILABLE',
+      pickup_location || null,
+      city || null,
+      state || null,
+      id,
+    ]);
+
+    return res.json({ success: true, message: 'Car updated successfully' });
+  } catch (error) {
+    console.error('Update car error:', error);
+    return res.status(500).json({ success: false, message: 'Failed to update car' });
+  } finally {
+    connection.release();
+  }
+};
 // Get all flights
 const getAllFlights = async (req, res) => {
   try {
-    const [flights] = await mysqlPool.execute(
-      'SELECT * FROM flights WHERE is_active = TRUE ORDER BY departure_datetime DESC'
-    );
-    
+    const { minPrice, maxPrice, sortBy } = req.query;
+    const where = ['is_active = TRUE'];
+    const params = [];
+
+    if (minPrice) { where.push('ticket_price >= ?'); params.push(Number(minPrice)); }
+    if (maxPrice) { where.push('ticket_price <= ?'); params.push(Number(maxPrice)); }
+
+    let order = 'ORDER BY departure_datetime DESC';
+    if (sortBy === 'price_asc') order = 'ORDER BY ticket_price ASC';
+    if (sortBy === 'price_desc') order = 'ORDER BY ticket_price DESC';
+
+    const sql = `SELECT * FROM flights WHERE ${where.join(' AND ')} ${order}`;
+    const [flights] = await mysqlPool.execute(sql, params);
     res.json({ success: true, data: flights });
   } catch (error) {
     console.error('Get flights error:', error);
@@ -139,11 +226,20 @@ const addHotel = async (req, res) => {
 // Get all hotels
 const getAllHotels = async (req, res) => {
   try {
-    const [hotels] = await mysqlPool.execute(
-      'SELECT * FROM hotels WHERE is_active = TRUE ORDER BY created_at DESC'
-    );
+    const { minPrice, maxPrice, sortBy } = req.query;
+    const where = ['is_active = TRUE'];
+    const params = [];
+
+    if (minPrice) { where.push('price_per_night >= ?'); params.push(Number(minPrice)); }
+    if (maxPrice) { where.push('price_per_night <= ?'); params.push(Number(maxPrice)); }
+
+    let order = 'ORDER BY created_at DESC';
+    if (sortBy === 'price_asc') order = 'ORDER BY price_per_night ASC';
+    if (sortBy === 'price_desc') order = 'ORDER BY price_per_night DESC';
+
+    const sql = `SELECT * FROM hotels WHERE ${where.join(' AND ')} ${order}`;
+    const [hotels] = await mysqlPool.execute(sql, params);
     
-    // Parse amenities JSON for each hotel
     const hotelsWithAmenities = hotels.map(h => ({
       ...h,
       amenities: typeof h.amenities === 'string' ? JSON.parse(h.amenities) : h.amenities
@@ -164,10 +260,10 @@ const addCar = async (req, res) => {
     const {
       car_id, car_type, company_name, model, year,
       transmission_type, seats, daily_rental_price,
-      availability_status, pickup_location
+      availability_status, pickup_location, city, state
     } = req.body;
 
-    if (!car_id || !car_type || !company_name) {
+    if (!car_id || !car_type || !company_name || !model || !daily_rental_price) {
       return res.status(400).json({ message: 'Missing required fields' });
     }
 
@@ -176,13 +272,22 @@ const addCar = async (req, res) => {
         INSERT INTO cars (
           car_id, car_type, company_name, model, year,
           transmission_type, seats, daily_rental_price,
-          availability_status, pickup_location
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          availability_status, pickup_location, city, state
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `,
       [
-        car_id, car_type, company_name, model, year,
-        transmission_type, seats, daily_rental_price,
-        availability_status || 'AVAILABLE', pickup_location
+        car_id, 
+        car_type, 
+        company_name, 
+        model, 
+        year || null,
+        transmission_type || 'Automatic', 
+        seats || 5, 
+        daily_rental_price,
+        availability_status || 'AVAILABLE', 
+        pickup_location || null,
+        city || null,
+        state || null
       ]
     );
 
@@ -212,14 +317,248 @@ const addCar = async (req, res) => {
 // Get all cars
 const getAllCars = async (req, res) => {
   try {
-    const [cars] = await mysqlPool.execute(
-      'SELECT * FROM cars WHERE is_active = TRUE ORDER BY created_at DESC'
-    );
-    
+    const { minPrice, maxPrice, sortBy } = req.query;
+    const where = ['is_active = TRUE'];
+    const params = [];
+
+    if (minPrice) { where.push('daily_rental_price >= ?'); params.push(Number(minPrice)); }
+    if (maxPrice) { where.push('daily_rental_price <= ?'); params.push(Number(maxPrice)); }
+
+    let order = 'ORDER BY created_at DESC';
+    if (sortBy === 'price_asc') order = 'ORDER BY daily_rental_price ASC';
+    if (sortBy === 'price_desc') order = 'ORDER BY daily_rental_price DESC';
+
+    const sql = `SELECT * FROM cars WHERE ${where.join(' AND ')} ${order}`;
+    const [cars] = await mysqlPool.execute(sql, params);
     res.json({ success: true, data: cars });
   } catch (error) {
     console.error('Get cars error:', error);
     res.status(500).json({ success: false, message: 'Failed to fetch cars' });
+  }
+};
+
+// ================================
+// Image management (MongoDB)
+// ================================
+
+const addHotelImage = async (req, res) => {
+  try {
+    const { id } = req.params; // hotel_id
+    const { url, type, caption, is_primary } = req.body;
+    if (!url) return res.status(400).json({ success: false, message: 'Image url required' });
+    const update = { $push: { images: { url, type, caption, is_primary: !!is_primary } } };
+    const doc = await HotelDetails.findOneAndUpdate({ hotel_id: id }, update, { new: true, upsert: true });
+    return res.json({ success: true, message: 'Image added', data: doc.images });
+  } catch (err) {
+    console.error('addHotelImage error:', err);
+    return res.status(500).json({ success: false, message: 'Failed to add image' });
+  }
+};
+
+const updateHotelImage = async (req, res) => {
+  try {
+    const { id, imageId } = req.params;
+    const { url, type, caption, is_primary } = req.body;
+    const result = await HotelDetails.updateOne(
+      { hotel_id: id, 'images._id': new mongoose.Types.ObjectId(imageId) },
+      {
+        $set: {
+          'images.$.url': url,
+          'images.$.type': type,
+          'images.$.caption': caption,
+          'images.$.is_primary': !!is_primary,
+        }
+      }
+    );
+    return res.json({ success: true, message: 'Image updated', data: result });
+  } catch (err) {
+    console.error('updateHotelImage error:', err);
+    return res.status(500).json({ success: false, message: 'Failed to update image' });
+  }
+};
+
+const deleteHotelImage = async (req, res) => {
+  try {
+    const { id, imageId } = req.params;
+    const result = await HotelDetails.updateOne(
+      { hotel_id: id },
+      { $pull: { images: { _id: new mongoose.Types.ObjectId(imageId) } } }
+    );
+    return res.json({ success: true, message: 'Image removed', data: result });
+  } catch (err) {
+    console.error('deleteHotelImage error:', err);
+    return res.status(500).json({ success: false, message: 'Failed to remove image' });
+  }
+};
+
+const addCarImage = async (req, res) => {
+  try {
+    const { id } = req.params; // car_id
+    const { url, type, caption } = req.body;
+    if (!url) return res.status(400).json({ success: false, message: 'Image url required' });
+    const update = { $push: { images: { url, type, caption } } };
+    const doc = await CarDetails.findOneAndUpdate({ car_id: id }, update, { new: true, upsert: true });
+    return res.json({ success: true, message: 'Image added', data: doc.images });
+  } catch (err) {
+    console.error('addCarImage error:', err);
+    return res.status(500).json({ success: false, message: 'Failed to add image' });
+  }
+};
+
+const updateCarImage = async (req, res) => {
+  try {
+    const { id, imageId } = req.params;
+    const { url, type, caption } = req.body;
+    const result = await CarDetails.updateOne(
+      { car_id: id, 'images._id': new mongoose.Types.ObjectId(imageId) },
+      {
+        $set: {
+          'images.$.url': url,
+          'images.$.type': type,
+          'images.$.caption': caption,
+        }
+      }
+    );
+    return res.json({ success: true, message: 'Image updated', data: result });
+  } catch (err) {
+    console.error('updateCarImage error:', err);
+    return res.status(500).json({ success: false, message: 'Failed to update image' });
+  }
+};
+
+const deleteCarImage = async (req, res) => {
+  try {
+    const { id, imageId } = req.params;
+    const result = await CarDetails.updateOne(
+      { car_id: id },
+      { $pull: { images: { _id: new mongoose.Types.ObjectId(imageId) } } }
+    );
+    return res.json({ success: true, message: 'Image removed', data: result });
+  } catch (err) {
+    console.error('deleteCarImage error:', err);
+    return res.status(500).json({ success: false, message: 'Failed to remove image' });
+  }
+};
+
+const getHotelImages = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const doc = await HotelDetails.findOne({ hotel_id: id }, { images: 1, _id: 0 });
+    return res.json({ success: true, data: doc?.images || [] });
+  } catch (err) {
+    console.error('getHotelImages error:', err);
+    return res.status(500).json({ success: false, message: 'Failed to fetch images' });
+  }
+};
+
+const getCarImages = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const doc = await CarDetails.findOne({ car_id: id }, { images: 1, _id: 0 });
+    return res.json({ success: true, data: doc?.images || [] });
+  } catch (err) {
+    console.error('getCarImages error:', err);
+    return res.status(500).json({ success: false, message: 'Failed to fetch images' });
+  }
+};
+
+// Update Hotel
+const updateHotel = async (req, res) => {
+  const connection = await mysqlPool.getConnection();
+  try {
+    const { id } = req.params;
+    const {
+      hotel_name, address, city, state, zip_code,
+      star_rating, total_rooms, available_rooms,
+      room_type, price_per_night, amenities
+    } = req.body;
+
+    const sql = `
+      UPDATE hotels SET
+        hotel_name = ?,
+        address = ?,
+        city = ?,
+        state = ?,
+        zip_code = ?,
+        star_rating = ?,
+        total_rooms = ?,
+        available_rooms = ?,
+        room_type = ?,
+        price_per_night = ?,
+        amenities = ?
+      WHERE hotel_id = ?
+    `;
+
+    await connection.execute(sql, [
+      hotel_name,
+      address,
+      city,
+      state,
+      zip_code,
+      star_rating || null,
+      total_rooms || null,
+      available_rooms || null,
+      room_type,
+      price_per_night,
+      Array.isArray(amenities) ? JSON.stringify(amenities) : amenities || null,
+      id,
+    ]);
+
+    return res.json({ success: true, message: 'Hotel updated successfully' });
+  } catch (error) {
+    console.error('Update hotel error:', error);
+    return res.status(500).json({ success: false, message: 'Failed to update hotel' });
+  } finally {
+    connection.release();
+  }
+};
+
+// Update Flight
+const updateFlight = async (req, res) => {
+  const connection = await mysqlPool.getConnection();
+  try {
+    const { id } = req.params;
+    const {
+      airline_name, departure_airport, arrival_airport,
+      departure_datetime, arrival_datetime, duration,
+      flight_class, ticket_price, total_seats, available_seats
+    } = req.body;
+
+    const sql = `
+      UPDATE flights SET
+        airline_name = ?,
+        departure_airport = ?,
+        arrival_airport = ?,
+        departure_datetime = ?,
+        arrival_datetime = ?,
+        duration = ?,
+        flight_class = ?,
+        ticket_price = ?,
+        total_seats = ?,
+        available_seats = ?
+      WHERE flight_id = ?
+    `;
+
+    await connection.execute(sql, [
+      airline_name,
+      departure_airport,
+      arrival_airport,
+      departure_datetime || null,
+      arrival_datetime || null,
+      duration || null,
+      flight_class,
+      ticket_price,
+      total_seats || null,
+      available_seats || null,
+      id,
+    ]);
+
+    return res.json({ success: true, message: 'Flight updated successfully' });
+  } catch (error) {
+    console.error('Update flight error:', error);
+    return res.status(500).json({ success: false, message: 'Failed to update flight' });
+  } finally {
+    connection.release();
   }
 };
 
@@ -229,5 +568,16 @@ module.exports = {
   addHotel,
   getAllHotels,
   addCar,
-  getAllCars
+  getAllCars,
+  updateCar,
+  updateHotel,
+  updateFlight,
+  addHotelImage,
+  updateHotelImage,
+  deleteHotelImage,
+  getHotelImages,
+  addCarImage,
+  updateCarImage,
+  deleteCarImage,
+  getCarImages,
 };

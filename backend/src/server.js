@@ -2,7 +2,8 @@ const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
 const compression = require('compression');
-require('dotenv').config();
+const path = require('path');
+require('dotenv').config({ path: path.join(__dirname, '../.env') });
 
 const { connectMongoDB, testMySQLConnection } = require('./config/database');
 const { connectRedis } = require('./config/redis');
@@ -17,6 +18,7 @@ const usersRoutes = require('./routes/usersRoutes');
 const billingRoutes = require('./routes/billingRoutes');
 const analyticsRoutes = require('./routes/analyticsRoutes');
 const travelerRoutes = require('./routes/travelerRoutes');
+const kafkaBookingRoutes = require('../routes/kafka-bookings');
 
 const app = express();
 const PORT = process.env.PORT || 5001;
@@ -76,6 +78,9 @@ app.use('/api/admin/analytics', analyticsRoutes);
 
 // Traveler routes (public, no admin auth required)
 app.use('/api/traveler', travelerRoutes);
+
+// Kafka-first booking routes (NEW!)
+app.use('/api/traveler', kafkaBookingRoutes);
 
 // 404 handler
 app.use(notFoundHandler);

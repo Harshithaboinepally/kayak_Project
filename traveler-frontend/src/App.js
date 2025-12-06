@@ -20,6 +20,7 @@ import Login from './pages/Login';
 import Signup from './pages/Signup';
 import Profile from './pages/Profile';
 import AIAssistant from './pages/AIAssistant';
+import SubmitReview from './pages/SubmitReview';
 
 // Theme
 const theme = createTheme({
@@ -109,6 +110,7 @@ function App() {
                 <Route path="/signup" element={<Signup />} />
                 <Route path="/profile" element={<Profile />} />
                 <Route path="/ai-assistant" element={<AIAssistant />} />
+                <Route path="/submit-review" element={<SubmitReview />} />
               </Routes>
             </main>
             <Footer />

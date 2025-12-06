@@ -45,12 +45,25 @@ export const authAPI = {
 // Listings APIs
 export const listingsAPI = {
   addFlight: (data) => api.post('/listings/flight', data),
+  updateFlight: (id, data) => api.put(`/listings/flight/${id}`, data),
   addHotel: (data) => api.post('/listings/hotel', data),
+  updateHotel: (id, data) => api.put(`/listings/hotel/${id}`, data),
   addCar: (data) => api.post('/listings/car', data),
+  updateCar: (id, data) => api.put(`/listings/car/${id}`, data),
+  deleteCar: (id) => api.delete(`/listings/car/${id}`),
   getAllFlights: () => api.get('/listings/flights'),
   getAllHotels: () => api.get('/listings/hotels'),
   getAllCars: () => api.get('/listings/cars'),
   search: (type, keyword) => api.get(`/listings/search?type=${type}&keyword=${keyword}`),
+  // Image management (Mongo-backed)
+  getHotelImages: (hotelId) => api.get(`/listings/hotel/${hotelId}/images`),
+  addHotelImage: (hotelId, payload) => api.post(`/listings/hotel/${hotelId}/images`, payload),
+  updateHotelImage: (hotelId, imageId, payload) => api.put(`/listings/hotel/${hotelId}/images/${imageId}`, payload),
+  deleteHotelImage: (hotelId, imageId) => api.delete(`/listings/hotel/${hotelId}/images/${imageId}`),
+  getCarImages: (carId) => api.get(`/listings/car/${carId}/images`),
+  addCarImage: (carId, payload) => api.post(`/listings/car/${carId}/images`, payload),
+  updateCarImage: (carId, imageId, payload) => api.put(`/listings/car/${carId}/images/${imageId}`, payload),
+  deleteCarImage: (carId, imageId) => api.delete(`/listings/car/${carId}/images/${imageId}`),
 };
 
 // Users APIs

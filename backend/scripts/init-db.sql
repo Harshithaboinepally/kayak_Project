@@ -217,8 +217,7 @@ CREATE TABLE IF NOT EXISTS billing (
     INDEX idx_billing_user (user_id),
     INDEX idx_billing_date (transaction_date),
     INDEX idx_billing_status (transaction_status),
-    INDEX idx_billing_type (booking_type),
-    INDEX idx_billing_month (EXTRACT(YEAR_MONTH FROM transaction_date))
+    INDEX idx_billing_type (booking_type)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- ============================================
@@ -301,5 +300,8 @@ ON DUPLICATE KEY UPDATE email = VALUES(email);
 -- ============================================
 -- GRANT PRIVILEGES
 -- ============================================
-GRANT ALL PRIVILEGES ON kayak_db.* TO 'kayak_user'@'%' IDENTIFIED BY 'kayak_password';
+CREATE USER IF NOT EXISTS 'kayak_user'@'localhost' IDENTIFIED BY 'kayak_pass_2024';
+CREATE USER IF NOT EXISTS 'kayak_user'@'%' IDENTIFIED BY 'kayak_pass_2024';
+GRANT ALL PRIVILEGES ON kayak_db.* TO 'kayak_user'@'localhost';
+GRANT ALL PRIVILEGES ON kayak_db.* TO 'kayak_user'@'%';
 FLUSH PRIVILEGES;
