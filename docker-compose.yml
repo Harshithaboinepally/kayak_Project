@@ -1,0 +1,100 @@
+version: '3.8'
+
+services:
+  # MySQL Database
+  mysql:
+    image: mysql:8.0
+    container_name: kayak-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: root_password
+      MYSQL_DATABASE: kayak_db
+      MYSQL_USER: kayak_user
+      MYSQL_PASSWORD: kayak_pass_2024
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./backend/database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "kayak_user", "-pkayak_pass_2024"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - kayak-network
+
+  # Backend API
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: kayak-backend
+    restart: unless-stopped
+    ports:
+      - "5001:5001"
+    environment:
+      NODE_ENV: production
+      PORT: 5001
+      MYSQL_HOST: mysql
+      MYSQL_PORT: 3306
+      MYSQL_USER: kayak_user
+      MYSQL_PASSWORD: kayak_pass_2024
+      MYSQL_DATABASE: kayak_db
+      JWT_SECRET: your_super_secret_jwt_key_change_this_in_production
+      JWT_EXPIRE: 24h
+      ADMIN_DEFAULT_PASSWORD: Admin@123
+      ALLOWED_ORIGINS: http://localhost:3000,http://localhost:3001
+    depends_on:
+      mysql:
+        condition: service_healthy
+    volumes:
+      - ./backend/uploads:/app/uploads
+      - ./backend/logs:/app/logs
+    networks:
+      - kayak-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5001/api/admin/auth/check"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Admin Frontend
+  admin-frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: kayak-admin-frontend
+    restart: unless-stopped
+    ports:
+      - "3000:80"
+    environment:
+      REACT_APP_API_URL: http://localhost:5001
+    depends_on:
+      - backend
+    networks:
+      - kayak-network
+
+  # Traveler Frontend
+  traveler-frontend:
+    build:
+      context: ./traveler-frontend
+      dockerfile: Dockerfile
+    container_name: kayak-traveler-frontend
+    restart: unless-stopped
+    ports:
+      - "3001:80"
+    environment:
+      REACT_APP_API_URL: http://localhost:5001
+    depends_on:
+      - backend
+    networks:
+      - kayak-network
+
+volumes:
+  mysql_data:
+    driver: local
+
+networks:
+  kayak-network:
+    driver: bridge
