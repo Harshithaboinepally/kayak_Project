@@ -39,6 +39,8 @@ export const travelerAPI = {
   getAllFlights: (params) => api.get('/listings/flights', { params }),
   getAllHotels: (params) => api.get('/listings/hotels', { params }),
   getAllCars: (params) => api.get('/listings/cars', { params }),
+  searchAvailableCars: (params) => travelerApi.get('/cars/search', { params }),
+  getBookedDates: (bookingType, referenceId) => travelerApi.get(`/bookings/dates/${bookingType}/${referenceId}`),
   // Reviews
   createReview: (payload) => travelerApi.post('/reviews', payload),
   getReviewsByListing: (listingType, listingId) => travelerApi.get(`/reviews/${listingType}/${listingId}`),

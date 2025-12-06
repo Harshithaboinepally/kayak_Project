@@ -269,13 +269,34 @@ const travelerController = {
           });
         }
         
-        await connection.execute(
-          'UPDATE hotels SET available_rooms = available_rooms - ? WHERE hotel_id = ?',
-          [quantity || 1, reference_id]
+        // Check for date conflicts - count how many rooms are booked for these dates
+        const [bookedRooms] = await connection.execute(
+          `SELECT COALESCE(SUM(quantity), 0) as booked_count FROM bookings 
+           WHERE booking_type = 'HOTEL' 
+             AND reference_id = ? 
+             AND status IN ('CONFIRMED', 'PENDING')
+             AND (
+               (start_date <= ? AND end_date >= ?)
+               OR (start_date <= ? AND end_date >= ?)
+               OR (start_date >= ? AND end_date <= ?)
+             )`,
+          [reference_id, end_date, start_date, end_date, end_date, start_date, end_date]
         );
+        
+        const availableForDates = hotels[0].available_rooms - (bookedRooms[0].booked_count || 0);
+        
+        if (availableForDates < (quantity || 1)) {
+          await connection.rollback();
+          return res.status(400).json({
+            success: false,
+            message: `Only ${availableForDates} room(s) available for the selected dates. Please choose different dates or reduce room count.`
+          });
+        }
+        
+        // Don't reduce available_rooms permanently - bookings table tracks date-specific reservations
       } else if (bookingTypeUpper === 'CAR') {
         const [cars] = await connection.execute(
-          'SELECT availability_status FROM cars WHERE car_id = ? FOR UPDATE',
+          'SELECT car_id, is_active FROM cars WHERE car_id = ? FOR UPDATE',
           [reference_id]
         );
         
@@ -287,7 +308,7 @@ const travelerController = {
           });
         }
         
-        if (cars[0].availability_status !== 'AVAILABLE') {
+        if (!cars[0].is_active) {
           await connection.rollback();
           return res.status(400).json({
             success: false,
@@ -295,10 +316,30 @@ const travelerController = {
           });
         }
         
-        await connection.execute(
-          'UPDATE cars SET availability_status = "RENTED" WHERE car_id = ?',
-          [reference_id]
+        // Check for date conflicts with existing bookings
+        const [conflicts] = await connection.execute(
+          `SELECT booking_id FROM bookings 
+           WHERE booking_type = 'CAR' 
+             AND reference_id = ? 
+             AND status IN ('CONFIRMED', 'PENDING')
+             AND (
+               (start_date <= ? AND end_date >= ?)
+               OR (start_date <= ? AND end_date >= ?)
+               OR (start_date >= ? AND end_date <= ?)
+             )`,
+          [reference_id, end_date, start_date, end_date, end_date, start_date, end_date]
         );
+        
+        if (conflicts.length > 0) {
+          await connection.rollback();
+          return res.status(400).json({
+            success: false,
+            message: 'Car is already booked for the selected dates. Please choose different dates.'
+          });
+        }
+        
+        // Don't update car status - allow multiple bookings for different dates
+        // The car remains available, bookings table tracks date-specific reservations
       }
 
       // Create booking
@@ -586,6 +627,125 @@ const travelerController = {
       });
     } finally {
       connection.release();
+    }
+  },
+
+  // Search available cars with date range
+  searchAvailableCars: async (req, res) => {
+    try {
+      let { location, pickupDate, dropoffDate, minPrice, maxPrice, seats } = req.query;
+      
+      console.log('Car search params:', { location, pickupDate, dropoffDate, minPrice, maxPrice, seats });
+      
+      // Extract state code if format is "XX - State Name"
+      let stateCode = null;
+      if (location && location.includes(' - ')) {
+        stateCode = location.split(' - ')[0].trim();
+        console.log('Extracted state code:', stateCode);
+      }
+      
+      let query = `
+        SELECT c.* 
+        FROM cars c
+        WHERE c.is_active = TRUE
+      `;
+      const params = [];
+
+      // Filter by location (city, state code, or full location string)
+      if (location) {
+        if (stateCode) {
+          // If we have a state code (e.g., "CA" from "CA - California"), search by state
+          query += ` AND LOWER(c.state) = LOWER(?)`;
+          params.push(stateCode);
+        } else {
+          // Otherwise search by city name or partial match
+          query += ` AND (LOWER(c.city) = LOWER(?) OR LOWER(c.city) LIKE LOWER(?))`;
+          params.push(location, `%${location}%`);
+        }
+      }
+
+      // Filter by price range
+      if (minPrice) {
+        query += ` AND c.daily_rental_price >= ?`;
+        params.push(Number(minPrice));
+      }
+      if (maxPrice) {
+        query += ` AND c.daily_rental_price <= ?`;
+        params.push(Number(maxPrice));
+      }
+
+      // Filter by seats
+      if (seats) {
+        query += ` AND c.seats >= ?`;
+        params.push(Number(seats));
+      }
+
+      // Check availability for date range if dates provided
+      if (pickupDate && dropoffDate) {
+        query += ` AND c.car_id NOT IN (
+          SELECT DISTINCT b.reference_id
+          FROM bookings b
+          WHERE b.booking_type = 'CAR'
+            AND b.status IN ('CONFIRMED', 'PENDING')
+            AND (
+              (b.start_date <= ? AND b.end_date >= ?)
+              OR (b.start_date <= ? AND b.end_date >= ?)
+              OR (b.start_date >= ? AND b.end_date <= ?)
+            )
+        )`;
+        params.push(dropoffDate, pickupDate, dropoffDate, dropoffDate, pickupDate, dropoffDate);
+      }
+
+      query += ` ORDER BY c.daily_rental_price ASC`;
+
+      console.log('Executing query:', query);
+      console.log('With params:', params);
+
+      const [cars] = await mysqlPool.execute(query, params);
+      
+      console.log(`Found ${cars.length} cars`);
+      
+      res.json({
+        success: true,
+        data: cars,
+        count: cars.length
+      });
+    } catch (error) {
+      console.error('Search available cars error:', error);
+      res.status(500).json({
+        success: false,
+        message: 'Failed to search cars',
+        error: error.message
+      });
+    }
+  },
+
+  // Get booked dates for a specific item (car or hotel)
+  getBookedDates: async (req, res) => {
+    try {
+      const { bookingType, referenceId } = req.params;
+      
+      const [bookings] = await mysqlPool.execute(
+        `SELECT start_date, end_date 
+         FROM bookings 
+         WHERE booking_type = ? 
+           AND reference_id = ? 
+           AND status IN ('CONFIRMED', 'PENDING')
+         ORDER BY start_date ASC`,
+        [bookingType, referenceId]
+      );
+      
+      res.json({
+        success: true,
+        data: bookings
+      });
+    } catch (error) {
+      console.error('Get booked dates error:', error);
+      res.status(500).json({
+        success: false,
+        message: 'Failed to get booked dates',
+        error: error.message
+      });
     }
   }
 };

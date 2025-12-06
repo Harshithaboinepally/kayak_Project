@@ -24,6 +24,12 @@ router.put('/bookings/:bookingId/cancel', travelerController.cancelBooking);
 // Update user profile
 router.put('/profile/:userId', travelerController.updateProfile);
 
+// Search available cars
+router.get('/cars/search', travelerController.searchAvailableCars);
+
+// Get booked dates for availability checking
+router.get('/bookings/dates/:bookingType/:referenceId', travelerController.getBookedDates);
+
 // Reviews
 router.post('/reviews', validateReview, reviewsController.createReview);
 router.get('/reviews/:listingType/:listingId', reviewsController.getReviewsByListing);

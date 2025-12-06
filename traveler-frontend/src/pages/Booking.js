@@ -28,6 +28,9 @@ import {
   Remove,
   Warning,
 } from '@mui/icons-material';
+import { DatePicker } from '@mui/x-date-pickers/DatePicker';
+import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
+import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns';
 import { useAuth } from '../context/AuthContext';
 import { travelerAPI } from '../services/api';
 
@@ -49,9 +52,19 @@ const Booking = () => {
   const providerPrice = parseInt(searchParams.get('price')) || storedBooking.selectedProvider?.price || 100;
   const initialPassengers = parseInt(searchParams.get('passengers')) || storedBooking.passengers || 1;
   
+  // Get dates from URL params (for cars and hotels)
+  const urlPickupDate = searchParams.get('pickupDate') || searchParams.get('checkIn');
+  const urlDropoffDate = searchParams.get('dropoffDate') || searchParams.get('checkOut');
+  
   const [passengers, setPassengers] = useState(initialPassengers);
   const [item, setItem] = useState(null);
   const [availableSeats, setAvailableSeats] = useState(100);
+  
+  // Booking dates state (for cars and hotels)
+  const [startDate, setStartDate] = useState(urlPickupDate ? new Date(urlPickupDate) : null);
+  const [endDate, setEndDate] = useState(urlDropoffDate ? new Date(urlDropoffDate) : null);
+  const [bookedDates, setBookedDates] = useState([]);
+  const [loadingDates, setLoadingDates] = useState(false);
   
   // Load item data from backend API
   useEffect(() => {
@@ -134,6 +147,29 @@ const Booking = () => {
       }
     };
     fetchItem();
+  }, [type, id]);
+
+  // Fetch booked dates for cars and hotels
+  useEffect(() => {
+    const fetchBookedDates = async () => {
+      if ((type === 'cars' || type === 'hotels') && id) {
+        setLoadingDates(true);
+        try {
+          // Fetch all bookings for this item
+          const bookingType = type === 'cars' ? 'CAR' : 'HOTEL';
+          const response = await travelerAPI.getBookedDates(bookingType, id);
+          
+          if (response.data.success) {
+            setBookedDates(response.data.data || []);
+          }
+        } catch (error) {
+          console.error('Error fetching booked dates:', error);
+        } finally {
+          setLoadingDates(false);
+        }
+      }
+    };
+    fetchBookedDates();
   }, [type, id]);
 
   // Additional travelers state
@@ -300,13 +336,52 @@ const Booking = () => {
       }
       
       // Prepare booking data for backend
+      let startDateForBooking, endDateForBooking;
+      
+      if (type === 'cars' || type === 'hotels') {
+        // Use selected dates from date pickers
+        if (!startDate || !endDate) {
+          setBookingError('Please select start and end dates');
+          setLoading(false);
+          return;
+        }
+        
+        // Validate dates don't overlap with existing bookings
+        const hasConflict = bookedDates.some(booking => {
+          const bookingStart = new Date(booking.start_date);
+          const bookingEnd = new Date(booking.end_date);
+          const selectedStart = new Date(startDate);
+          const selectedEnd = new Date(endDate);
+          
+          // Check for any overlap
+          return (
+            (selectedStart >= bookingStart && selectedStart <= bookingEnd) ||
+            (selectedEnd >= bookingStart && selectedEnd <= bookingEnd) ||
+            (selectedStart <= bookingStart && selectedEnd >= bookingEnd)
+          );
+        });
+        
+        if (hasConflict) {
+          setBookingError('Selected dates conflict with existing bookings. Please choose different dates.');
+          setLoading(false);
+          return;
+        }
+        
+        startDateForBooking = startDate.toISOString().split('T')[0];
+        endDateForBooking = endDate.toISOString().split('T')[0];
+      } else {
+        // For flights, use current date
+        startDateForBooking = new Date().toISOString().split('T')[0];
+        endDateForBooking = null;
+      }
+      
       const bookingData = {
         user_id: userId,
         booking_type: type.toUpperCase().slice(0, -1), // 'flights' -> 'FLIGHT'
         reference_id: id,
         provider_name: providerName,
-        start_date: new Date().toISOString().split('T')[0],
-        end_date: type === 'hotels' ? new Date(Date.now() + 86400000).toISOString().split('T')[0] : null,
+        start_date: startDateForBooking,
+        end_date: endDateForBooking,
         quantity: passengers,
         unit_price: providerPrice,
         total_price: getTotalPrice(),
@@ -453,6 +528,70 @@ const Booking = () => {
                         <Alert severity="error" sx={{ mt: 1 }}>Not enough seats!</Alert>
                       )}
                     </Box>
+                  )}
+
+                  {/* Date Selection for Cars and Hotels */}
+                  {(type === 'cars' || type === 'hotels') && (
+                    <LocalizationProvider dateAdapter={AdapterDateFns}>
+                      <Box sx={{ mb: 4, p: 2, bgcolor: 'grey.100', borderRadius: 2 }}>
+                        <Typography variant="h6" fontWeight={600} sx={{ mb: 2 }}>
+                          {type === 'cars' ? 'Rental Period' : 'Stay Dates'}
+                        </Typography>
+                        <Grid container spacing={2}>
+                          <Grid item xs={12} md={6}>
+                            <DatePicker
+                              label={type === 'cars' ? 'Pickup Date' : 'Check-in Date'}
+                              value={startDate}
+                              onChange={(date) => setStartDate(date)}
+                              minDate={new Date()}
+                              shouldDisableDate={(date) => {
+                                // Disable dates that are already booked
+                                return bookedDates.some(booking => {
+                                  const start = new Date(booking.start_date);
+                                  const end = new Date(booking.end_date);
+                                  return date >= start && date <= end;
+                                });
+                              }}
+                              slotProps={{
+                                textField: {
+                                  fullWidth: true,
+                                  required: true,
+                                  helperText: loadingDates ? 'Loading availability...' : 'Grey dates are unavailable'
+                                }
+                              }}
+                            />
+                          </Grid>
+                          <Grid item xs={12} md={6}>
+                            <DatePicker
+                              label={type === 'cars' ? 'Dropoff Date' : 'Check-out Date'}
+                              value={endDate}
+                              onChange={(date) => setEndDate(date)}
+                              minDate={startDate || new Date()}
+                              shouldDisableDate={(date) => {
+                                // Disable dates that are already booked
+                                return bookedDates.some(booking => {
+                                  const start = new Date(booking.start_date);
+                                  const end = new Date(booking.end_date);
+                                  return date >= start && date <= end;
+                                });
+                              }}
+                              slotProps={{
+                                textField: {
+                                  fullWidth: true,
+                                  required: true,
+                                  helperText: loadingDates ? 'Loading availability...' : 'Grey dates are unavailable'
+                                }
+                              }}
+                            />
+                          </Grid>
+                        </Grid>
+                        {startDate && endDate && (
+                          <Typography variant="body2" color="primary" sx={{ mt: 2 }}>
+                            Duration: {Math.ceil((endDate - startDate) / (1000 * 60 * 60 * 24))} days
+                          </Typography>
+                        )}
+                      </Box>
+                    </LocalizationProvider>
                   )}
 
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 3 }}>

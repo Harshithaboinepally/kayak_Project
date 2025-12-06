@@ -28,6 +28,7 @@ import {
   FilterList,
   ExpandMore,
   CompareArrows,
+  LocationOn,
   LocalOffer,
   AirlineSeatReclineNormal,
   Warning,
@@ -372,43 +373,48 @@ const SearchResults = () => {
           if (mappedSort === 'price_desc') filteredResults.sort((a,b)=>getBestPrice(b.providers)-getBestPrice(a.providers));
           if (sortBy === 'rating') filteredResults.sort((a,b)=> (b.rating||0) - (a.rating||0));
         } else if (type === 'cars') {
-          // Fetch from backend API
-          const backendResponse = await listingsAPI.getAllCars(commonParams);
+          // Get pickup and dropoff dates from URL
+          const pickupDate = searchParams.get('pickupDate');
+          const dropoffDate = searchParams.get('dropoffDate');
+          
+          // Use new search endpoint with date filtering - ONLY backend data, no mock
+          const carSearchParams = {
+            location: carLocation,
+            pickupDate: pickupDate,
+            dropoffDate: dropoffDate,
+            minPrice: minPrice,
+            maxPrice: maxPrice,
+            seats: minSeats
+          };
+          
+          const backendResponse = await travelerAPI.searchAvailableCars(carSearchParams);
           const backendCars = backendResponse.data.data || [];
           
           // Convert backend format to traveler format
-          const formattedBackendCars = backendCars.map(c => ({
+          filteredResults = backendCars.map(c => ({
             id: c.car_id,
             type: c.car_type,
             model: `${c.model} ${c.year || ''}`.trim(),
+            company: c.company_name,
             passengerCapacity: parseInt(c.seats) || 5,
             bags: Math.ceil((parseInt(c.seats) || 5) / 2),
             transmission: c.transmission_type || 'Automatic',
-            carsAvailable: c.availability_status === 'AVAILABLE' ? 10 : 0,
-            cities: ['New York', 'Los Angeles', 'Chicago', 'Miami', 'San Francisco', 'Denver', 'Seattle'],
+            carsAvailable: 10,
+            city: c.city,
+            state: c.state,
+            pickup_location: c.pickup_location || `${c.city} Airport`,
+            rating: parseFloat(c.car_rating) || 0,
             providers: [
               { name: c.company_name, price: parseFloat(c.daily_rental_price) || 50 },
               { name: 'Enterprise', price: Math.round((parseFloat(c.daily_rental_price) || 50) * 1.05) },
               { name: 'Budget', price: Math.round((parseFloat(c.daily_rental_price) || 50) * 0.95) },
             ],
           }));
-          
-          // Get mock data and merge
-          const mockCars = initializeCarsData();
-          const allCars = [...formattedBackendCars, ...mockCars];
-          
-          // Filter by location, price range, and seats
-          filteredResults = allCars.filter(c => {
-            const matchesLocation = !carLocation || c.cities.some(city => city.toLowerCase() === carLocation.toLowerCase());
-            const price = c.providers && c.providers.length > 0 ? Math.min(...c.providers.map(p => p.price)) : 0;
-            const matchesPrice = price >= minPrice && price <= maxPrice;
-            const matchesSeats = c.passengerCapacity >= minSeats;
-            return matchesLocation && matchesPrice && matchesSeats;
-          });
 
           // Sort cars
           if (mappedSort === 'price_asc') filteredResults.sort((a,b)=>getBestPrice(a.providers)-getBestPrice(b.providers));
           if (mappedSort === 'price_desc') filteredResults.sort((a,b)=>getBestPrice(b.providers)-getBestPrice(a.providers));
+          if (sortBy === 'rating') filteredResults.sort((a,b)=> (b.rating||0) - (a.rating||0));
         }
         
         if (filteredResults.length === 0) {
@@ -418,7 +424,7 @@ const SearchResults = () => {
         setResults(filteredResults);
       } catch (error) {
         console.error('Error fetching listings:', error);
-        // Fallback to mock data if backend fails
+        // Fallback to mock data only for flights and hotels (not cars)
         if (type === 'flights') {
           const mockFlights = initializeFlightsData();
           filteredResults = mockFlights.filter(f => {
@@ -432,15 +438,9 @@ const SearchResults = () => {
           filteredResults = mockHotels.filter(h => !toCity || h.city.toLowerCase() === toCity.toLowerCase());
           setResults(filteredResults);
         } else if (type === 'cars') {
-          const mockCars = initializeCarsData();
-          filteredResults = mockCars.filter(c => {
-            const matchesLocation = !carLocation || c.cities.some(city => city.toLowerCase() === carLocation.toLowerCase());
-            const price = c.providers && c.providers.length > 0 ? Math.min(...c.providers.map(p => p.price)) : 0;
-            const matchesPrice = price >= minPrice && price <= maxPrice;
-            const matchesSeats = c.passengerCapacity >= minSeats;
-            return matchesLocation && matchesPrice && matchesSeats;
-          });
-          setResults(filteredResults);
+          // No fallback for cars - show error message
+          setNoResults(true);
+          setResults([]);
         }
       } finally {
         setLoading(false);
@@ -482,7 +482,23 @@ const SearchResults = () => {
       itemType: itemType,
     };
     localStorage.setItem('currentBooking', JSON.stringify(bookingData));
-    navigate(`/booking/${type}/${item.id}?provider=${provider.name}&price=${provider.price}&passengers=${passengers}`);
+    
+    // Build URL with dates for cars and hotels
+    let bookingUrl = `/booking/${type}/${item.id}?provider=${provider.name}&price=${provider.price}&passengers=${passengers}`;
+    
+    if (type === 'cars') {
+      const pickupDate = searchParams.get('pickupDate');
+      const dropoffDate = searchParams.get('dropoffDate');
+      if (pickupDate) bookingUrl += `&pickupDate=${pickupDate}`;
+      if (dropoffDate) bookingUrl += `&dropoffDate=${dropoffDate}`;
+    } else if (type === 'hotels') {
+      const checkIn = searchParams.get('checkIn');
+      const checkOut = searchParams.get('checkOut');
+      if (checkIn) bookingUrl += `&checkIn=${checkIn}`;
+      if (checkOut) bookingUrl += `&checkOut=${checkOut}`;
+    }
+    
+    navigate(bookingUrl);
   };
 
   const getBestPrice = (providers) => {
@@ -819,11 +835,10 @@ const SearchResults = () => {
                 ))}
               </Grid>
               <Box sx={{ mt: 2 }}>
-                <Typography variant="subtitle2" color="text.secondary" sx={{ mb: 1 }}>Locations</Typography>
+                <Typography variant="subtitle2" color="text.secondary" sx={{ mb: 1 }}>Pickup Location</Typography>
                 <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
-                  {car.cities.map((city, i) => (
-                    <Chip key={i} label={city} size="small" />
-                  ))}
+                  <Chip label={car.pickup_location || `${car.city}, ${car.state}`} size="small" icon={<LocationOn />} />
+                  {car.company && <Chip label={car.company} size="small" variant="outlined" />}
                 </Box>
               </Box>
               {renderReviews('CAR', car.id)}
@@ -843,7 +858,7 @@ const SearchResults = () => {
                                        type === 'hotels' ? `Hotels in ${toCity || 'Any city'}` :
                                        `Car rentals in ${carLocation || 'Any city'}`}
           {type === 'flights' && ` • ${passengers} passenger${passengers > 1 ? 's' : ''}`}
-          {type === 'flights' && ` • ${tripType === 'roundtrip' ? '🔄 Round Trip' : '➡️ One Way'}`}
+          {type === 'flights' && ` • ${tripType === 'roundtrip' ? ' Round Trip' : '➡️ One Way'}`}
           {type === 'cars' && ` • Price: $${minPrice}-$${maxPrice}/day • Min ${minSeats} seats`}
         </Alert>
 

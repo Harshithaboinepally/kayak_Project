@@ -26,23 +26,8 @@ import {
   CheckCircle,
   Pending,
 } from '@mui/icons-material';
-import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-  PieChart,
-  Pie,
-  Cell,
-  Legend,
-} from 'recharts';
 import { usersAPI, billingAPI, listingsAPI } from '../services/api';
 import axios from 'axios';
-
-const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#8884d8'];
 
 const StatCard = ({ title, value, icon, color, subtitle, onClick }) => (
   <Card 
@@ -100,8 +85,6 @@ const Dashboard = () => {
     completedBookings: 0,
   });
   const [recentBookings, setRecentBookings] = useState([]);
-  const [revenueByType, setRevenueByType] = useState([]);
-  const [bookingsOverTime, setBookingsOverTime] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -123,19 +106,11 @@ const Dashboard = () => {
       const billingStatsResponse = await billingAPI.getStats(currentYear);
       let totalRevenue = 0;
       let totalBookings = 0;
-      let revenueData = [];
       
       if (billingStatsResponse.data.success) {
         const statsData = billingStatsResponse.data.data;
         totalRevenue = parseFloat(statsData.totalRevenue || 0);
         totalBookings = statsData.revenueByType?.reduce((sum, type) => sum + type.count, 0) || 0;
-        
-        // Format revenue by type for pie chart
-        revenueData = statsData.revenueByType?.map(type => ({
-          name: type.booking_type,
-          value: parseFloat(type.total),
-          count: type.count
-        })) || [];
       }
       
       // Fetch all bookings for recent bookings
@@ -170,16 +145,6 @@ const Dashboard = () => {
       });
       
       setRecentBookings(recentBookingsData);
-      setRevenueByType(revenueData);
-      
-      // Mock bookings over time data (can be enhanced later)
-      const monthlyData = billingStatsResponse.data.success 
-        ? billingStatsResponse.data.data.monthlyRevenue?.map(m => ({
-            month: new Date(2025, m.month - 1).toLocaleString('default', { month: 'short' }),
-            bookings: parseFloat(m.total) / (totalRevenue / totalBookings || 1)
-          })) || []
-        : [];
-      setBookingsOverTime(monthlyData);
       
     } catch (error) {
       console.error('Error fetching stats:', error);
@@ -300,63 +265,6 @@ const Dashboard = () => {
           </Card>
         </Grid>
       </Grid>
-
-      {/* Charts Row */}
-      <Grid container spacing={3} sx={{ mb: 4 }}>
-        {/* Revenue by Type Pie Chart */}
-        <Grid item xs={12} md={6}>
-          <Paper sx={{ p: 3, height: 350 }}>
-            <Typography variant="h6" gutterBottom>Revenue by Booking Type</Typography>
-            {revenueByType.length > 0 ? (
-              <ResponsiveContainer width="100%" height={280}>
-                <PieChart>
-                  <Pie
-                    data={revenueByType}
-                    dataKey="revenue"
-                    nameKey="type"
-                    cx="50%"
-                    cy="50%"
-                    outerRadius={100}
-                    label={({ type, revenue }) => `${type}: ${formatCurrency(revenue)}`}
-                  >
-                    {revenueByType.map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                    ))}
-                  </Pie>
-                  <Tooltip formatter={(value) => formatCurrency(value)} />
-                  <Legend />
-                </PieChart>
-              </ResponsiveContainer>
-            ) : (
-              <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: 280 }}>
-                <Typography color="textSecondary">No revenue data yet. Make some bookings!</Typography>
-              </Box>
-            )}
-          </Paper>
-        </Grid>
-
-        {/* Bookings Over Time Bar Chart */}
-        <Grid item xs={12} md={6}>
-          <Paper sx={{ p: 3, height: 350 }}>
-            <Typography variant="h6" gutterBottom>Bookings Over Time</Typography>
-            {bookingsOverTime.length > 0 ? (
-              <ResponsiveContainer width="100%" height={280}>
-                <BarChart data={bookingsOverTime}>
-                  <CartesianGrid strokeDasharray="3 3" />
-                  <XAxis dataKey="date" tick={{ fontSize: 10 }} />
-                  <YAxis />
-                  <Tooltip />
-                  <Bar dataKey="count" fill="#8884d8" name="Bookings" />
-                </BarChart>
-              </ResponsiveContainer>
-            ) : (
-              <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: 280 }}>
-                <Typography color="textSecondary">No booking data yet. Make some bookings!</Typography>
-              </Box>
-            )}
-          </Paper>
-        </Grid>
-        </Grid>
 
       {/* Recent Bookings */}
       <Grid container spacing={3}>

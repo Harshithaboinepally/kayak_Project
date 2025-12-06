@@ -49,8 +49,13 @@ const MyBookings = () => {
           location: b.location,
           company: b.name,
           date: b.start_date,
+          startDate: b.start_date,
+          endDate: b.end_date,
+          providerName: b.provider_name,
+          quantity: b.quantity,
           totalPrice: b.total_price,
           status: b.status.toLowerCase(),
+          referenceId: b.reference_id,
         }));
         setBookings(transformedBookings);
       }
@@ -153,24 +158,54 @@ const MyBookings = () => {
                           </Typography>
                         )}
                         {booking.type === 'hotels' && (
-                          <Typography color="text.secondary">
-                            {booking.location}
-                          </Typography>
+                          <>
+                            <Typography color="text.secondary">
+                              {booking.location}
+                            </Typography>
+                            <Typography variant="body2" color="text.secondary">
+                              {booking.quantity} room(s)
+                            </Typography>
+                          </>
                         )}
                         {booking.type === 'cars' && (
-                          <Typography color="text.secondary">
-                            {booking.company}
-                          </Typography>
+                          <>
+                            <Typography color="text.secondary">
+                              {booking.company}
+                            </Typography>
+                            <Typography variant="body2" color="text.secondary">
+                              Provider: {booking.providerName}
+                            </Typography>
+                            <Typography variant="body2" color="primary.main" fontWeight={600}>
+                              Car ID: {booking.referenceId}
+                            </Typography>
+                          </>
                         )}
                       </Grid>
                       <Grid item xs={12} md={3}>
-                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
                           <CalendarMonth fontSize="small" color="action" />
-                          <Typography variant="body2">
-                            {new Date(booking.date).toLocaleDateString()}
+                          <Typography variant="body2" fontWeight={600}>
+                            {booking.type === 'cars' ? 'Rental Period' : booking.type === 'hotels' ? 'Stay Dates' : 'Travel Date'}
                           </Typography>
                         </Box>
-                        <Typography variant="caption" color="text.secondary">
+                        {(booking.type === 'cars' || booking.type === 'hotels') && booking.endDate ? (
+                          <>
+                            <Typography variant="body2" color="text.secondary">
+                              From: {new Date(booking.startDate).toLocaleDateString()}
+                            </Typography>
+                            <Typography variant="body2" color="text.secondary">
+                              To: {new Date(booking.endDate).toLocaleDateString()}
+                            </Typography>
+                            <Typography variant="caption" color="primary.main">
+                              ({Math.ceil((new Date(booking.endDate) - new Date(booking.startDate)) / (1000 * 60 * 60 * 24))} days)
+                            </Typography>
+                          </>
+                        ) : (
+                          <Typography variant="body2" color="text.secondary">
+                            {new Date(booking.date).toLocaleDateString()}
+                          </Typography>
+                        )}
+                        <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
                           Confirmation: {booking.confirmationNumber}
                         </Typography>
                       </Grid>

@@ -91,6 +91,8 @@ const Home = () => {
   // Car search state
   const [carSearch, setCarSearch] = useState({
     location: '',
+    pickupDate: null,
+    dropoffDate: null,
     minPrice: '',
     maxPrice: '',
     seats: '',
@@ -114,7 +116,7 @@ const Home = () => {
     } else if (activeTab === 1) {
       searchQuery = `type=hotels&destination=${hotelSearch.destination}&checkIn=${hotelSearch.checkIn?.toISOString() || ''}&checkOut=${hotelSearch.checkOut?.toISOString() || ''}&guests=${hotelSearch.guests}`;
     } else {
-      searchQuery = `type=cars&location=${carSearch.location}&minPrice=${carSearch.minPrice || 0}&maxPrice=${carSearch.maxPrice || 1000}&seats=${carSearch.seats || 2}`;
+      searchQuery = `type=cars&location=${carSearch.location}&pickupDate=${carSearch.pickupDate?.toISOString() || ''}&dropoffDate=${carSearch.dropoffDate?.toISOString() || ''}&minPrice=${carSearch.minPrice || 0}&maxPrice=${carSearch.maxPrice || 1000}&seats=${carSearch.seats || 2}`;
     }
     
     navigate(`/search?${searchQuery}`);
@@ -295,8 +297,8 @@ const Home = () => {
                   {/* Trip type info */}
                   <Typography variant="caption" color="text.secondary" sx={{ mt: 1, display: 'block' }}>
                     {tripType === 'roundtrip' 
-                      ? '🔄 Round trip: Showing outbound + return flights' 
-                      : '➡️ One way: Showing outbound flight only'}
+                      ? ' Round trip: Showing outbound + return flights' 
+                      : ' One way: Showing outbound flight only'}
                   </Typography>
                 </>
               )}
@@ -390,28 +392,30 @@ const Home = () => {
                     />
                   </Grid>
                   <Grid item xs={12} md={2}>
-                    <TextField
-                      fullWidth
-                      label="Min Price ($/day)"
-                      type="number"
-                      value={carSearch.minPrice}
-                      onChange={(e) => setCarSearch({ ...carSearch, minPrice: e.target.value })}
-                      placeholder="0"
-                      InputProps={{
-                        startAdornment: <InputAdornment position="start">$</InputAdornment>,
+                    <DatePicker
+                      label="Pickup Date"
+                      value={carSearch.pickupDate}
+                      onChange={(date) => setCarSearch({ ...carSearch, pickupDate: date })}
+                      minDate={new Date()}
+                      slotProps={{
+                        textField: {
+                          fullWidth: true,
+                          placeholder: 'Select date'
+                        }
                       }}
                     />
                   </Grid>
                   <Grid item xs={12} md={2}>
-                    <TextField
-                      fullWidth
-                      label="Max Price ($/day)"
-                      type="number"
-                      value={carSearch.maxPrice}
-                      onChange={(e) => setCarSearch({ ...carSearch, maxPrice: e.target.value })}
-                      placeholder="1000"
-                      InputProps={{
-                        startAdornment: <InputAdornment position="start">$</InputAdornment>,
+                    <DatePicker
+                      label="Dropoff Date"
+                      value={carSearch.dropoffDate}
+                      onChange={(date) => setCarSearch({ ...carSearch, dropoffDate: date })}
+                      minDate={carSearch.pickupDate || new Date()}
+                      slotProps={{
+                        textField: {
+                          fullWidth: true,
+                          placeholder: 'Select date'
+                        }
                       }}
                     />
                   </Grid>
