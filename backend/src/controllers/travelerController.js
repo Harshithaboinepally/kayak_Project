@@ -86,7 +86,7 @@ const travelerController = {
 
       // Insert user
       await connection.execute(
-        `INSERT INTO users (user_id, first_name, last_name, email, password, phone_number, profile_picture_url, is_active, created_at) 
+        `INSERT INTO users (user_id, first_name, last_name, email, password, phone_number, profile_image, is_active, created_at) 
          VALUES (?, ?, ?, ?, ?, ?, ?, 1, NOW())`,
         [userId, first_name, last_name, email, hashedPassword, phone || null, profile_picture_url || null]
       );
@@ -330,15 +330,16 @@ const travelerController = {
         ]
       );
 
-      // Create billing record
-      const billingId = 'BIL-' + Date.now();
-      await connection.execute(
+      // Create billing record (billing_id auto-increments)
+      const [billingResult] = await connection.execute(
         `INSERT INTO billing (
-          billing_id, user_id, booking_type, booking_id, 
+          user_id, booking_type, booking_id, 
           transaction_date, total_amount, payment_method, transaction_status
-        ) VALUES (?, ?, ?, ?, NOW(), ?, 'Credit Card', 'COMPLETED')`,
-        [billingId, user_id, bookingTypeUpper, bookingId, total_price]
+        ) VALUES (?, ?, ?, NOW(), ?, 'Credit Card', 'COMPLETED')`,
+        [user_id, bookingTypeUpper, bookingId, total_price]
       );
+
+      const billingId = billingResult.insertId;
 
       await connection.commit();
 
@@ -495,6 +496,92 @@ const travelerController = {
       res.status(500).json({
         success: false,
         message: 'Failed to cancel booking',
+        error: error.message
+      });
+    } finally {
+      connection.release();
+    }
+  },
+
+  // Update user profile
+  updateProfile: async (req, res) => {
+    const connection = await mysqlPool.getConnection();
+    try {
+      const { userId } = req.params;
+      const {
+        first_name,
+        last_name,
+        phone,
+        address,
+        city,
+        state,
+        zip_code,
+        profile_image
+      } = req.body;
+
+      // Build update query dynamically
+      const updates = [];
+      const params = [];
+
+      if (first_name !== undefined) { updates.push('first_name = ?'); params.push(first_name); }
+      if (last_name !== undefined) { updates.push('last_name = ?'); params.push(last_name); }
+      if (phone !== undefined) { updates.push('phone_number = ?'); params.push(phone); }
+      if (address !== undefined) { updates.push('address = ?'); params.push(address); }
+      if (city !== undefined) { updates.push('city = ?'); params.push(city); }
+      if (state !== undefined) { updates.push('state = ?'); params.push(state); }
+      if (zip_code !== undefined) { updates.push('zip_code = ?'); params.push(zip_code); }
+      if (profile_image !== undefined) { updates.push('profile_image = ?'); params.push(profile_image); }
+
+      if (updates.length === 0) {
+        return res.status(400).json({
+          success: false,
+          message: 'No fields to update'
+        });
+      }
+
+      updates.push('updated_at = NOW()');
+      params.push(userId);
+
+      await connection.execute(
+        `UPDATE users SET ${updates.join(', ')} WHERE user_id = ?`,
+        params
+      );
+
+      // Get updated user data
+      const [users] = await connection.execute(
+        'SELECT user_id, first_name, last_name, email, phone_number, address, city, state, zip_code, profile_image FROM users WHERE user_id = ?',
+        [userId]
+      );
+
+      if (users.length === 0) {
+        return res.status(404).json({
+          success: false,
+          message: 'User not found'
+        });
+      }
+
+      const userData = users[0];
+      res.json({
+        success: true,
+        message: 'Profile updated successfully',
+        data: {
+          user_id: userData.user_id,
+          first_name: userData.first_name,
+          last_name: userData.last_name,
+          email: userData.email,
+          phone: userData.phone_number,
+          address: userData.address,
+          city: userData.city,
+          state: userData.state,
+          zip_code: userData.zip_code,
+          profile_image: userData.profile_image
+        }
+      });
+    } catch (error) {
+      console.error('Update profile error:', error);
+      res.status(500).json({
+        success: false,
+        message: 'Failed to update profile',
         error: error.message
       });
     } finally {

@@ -437,40 +437,40 @@ const Listings = () => {
   };
 
   const handleDeleteFlight = async (id) => {
-    if (window.confirm('Delete this flight?')) {
+    if (window.confirm('Delete this flight? This will remove it from the traveler site.')) {
       try {
-        // TODO: Implement delete API endpoint
-        // await listingsAPI.deleteFlight(id);
-        setSuccess('Flight deleted');
+        await listingsAPI.deleteFlight(id);
+        setSuccess('Flight deleted successfully');
         loadListings();
       } catch (err) {
-        setError('Failed to delete flight');
+        console.error('Delete flight error:', err);
+        setError(err.response?.data?.message || 'Failed to delete flight');
       }
     }
   };
 
   const handleDeleteHotel = async (id) => {
-    if (window.confirm('Delete this hotel?')) {
+    if (window.confirm('Delete this hotel? This will remove it from the traveler site.')) {
       try {
-        // TODO: Implement delete API endpoint
-        // await listingsAPI.deleteHotel(id);
-        setSuccess('Hotel deleted');
+        await listingsAPI.deleteHotel(id);
+        setSuccess('Hotel deleted successfully');
         loadListings();
       } catch (err) {
-        setError('Failed to delete hotel');
+        console.error('Delete hotel error:', err);
+        setError(err.response?.data?.message || 'Failed to delete hotel');
       }
     }
   };
 
   const handleDeleteCar = async (id) => {
-    if (window.confirm('Delete this car?')) {
+    if (window.confirm('Delete this car? This will remove it from the traveler site.')) {
       try {
-        // TODO: Implement delete API endpoint
-        // await listingsAPI.deleteCar(id);
-        setSuccess('Car deleted');
+        await listingsAPI.deleteCar(id);
+        setSuccess('Car deleted successfully');
         loadListings();
       } catch (err) {
-        setError('Failed to delete car');
+        console.error('Delete car error:', err);
+        setError(err.response?.data?.message || 'Failed to delete car');
       }
     }
   };

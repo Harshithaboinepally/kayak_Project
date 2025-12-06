@@ -335,8 +335,19 @@ const Booking = () => {
       }
     } catch (error) {
       console.error('Booking error:', error);
-      if (error.response?.data?.message) {
+      console.error('Error details:', {
+        status: error.response?.status,
+        data: error.response?.data,
+        url: error.config?.url,
+        method: error.config?.method
+      });
+      console.error('Backend error message:', error.response?.data?.error || error.response?.data?.message);
+      if (error.response?.data?.error) {
+        setBookingError(error.response.data.error);
+      } else if (error.response?.data?.message) {
         setBookingError(error.response.data.message);
+      } else if (error.response?.status === 404) {
+        setBookingError('Booking service not available. Please try again later.');
       } else {
         setBookingError('Failed to create booking. Please try again.');
       }

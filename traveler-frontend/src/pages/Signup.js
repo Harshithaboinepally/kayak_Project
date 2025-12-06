@@ -123,7 +123,7 @@ const Signup = () => {
         email: formData.email,
         password: formData.password,
         phone: formData.phone ? formData.phone.replace(/\D/g, '') : null,
-        ssn: formData.ssn,
+        ssn: formData.ssn || null, // Send null if empty
         profile_picture_url: profileImage || null
       });
 
@@ -142,8 +142,13 @@ const Signup = () => {
       }
     } catch (error) {
       console.error('Registration error:', error);
+      console.error('Error response:', error.response?.data);
       if (error.response?.data?.message) {
         setError(error.response.data.message);
+      } else if (error.response?.data?.error) {
+        setError(error.response.data.error);
+      } else if (error.message) {
+        setError(`Registration failed: ${error.message}`);
       } else {
         setError('Registration failed. Please try again.');
       }
@@ -230,12 +235,11 @@ const Signup = () => {
               <Grid item xs={12}>
                 <TextField
                   fullWidth
-                  label="SSN (Social Security Number)"
+                  label="SSN (Social Security Number) - Optional"
                   value={formData.ssn}
                   onChange={(e) => setFormData({ ...formData, ssn: formatSSN(e.target.value) })}
                   placeholder="123-45-6789"
-                  helperText="Required: XXX-XX-XXXX format"
-                  required
+                  helperText="Optional: If not provided, one will be auto-generated. Format: XXX-XX-XXXX"
                   error={error.includes('SSN')}
                   inputProps={{ maxLength: 11 }}
                 />

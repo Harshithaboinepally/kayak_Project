@@ -562,13 +562,76 @@ const updateFlight = async (req, res) => {
   }
 };
 
+// Delete Flight
+const deleteFlight = async (req, res) => {
+  const connection = await mysqlPool.getConnection();
+  try {
+    const { id } = req.params;
+    
+    await connection.execute(
+      'UPDATE flights SET is_active = FALSE WHERE flight_id = ?',
+      [id]
+    );
+    
+    res.json({ success: true, message: 'Flight deleted successfully' });
+  } catch (error) {
+    console.error('Delete flight error:', error);
+    res.status(500).json({ success: false, message: 'Failed to delete flight', error: error.message });
+  } finally {
+    connection.release();
+  }
+};
+
+// Delete Hotel
+const deleteHotel = async (req, res) => {
+  const connection = await mysqlPool.getConnection();
+  try {
+    const { id } = req.params;
+    
+    await connection.execute(
+      'UPDATE hotels SET is_active = FALSE WHERE hotel_id = ?',
+      [id]
+    );
+    
+    res.json({ success: true, message: 'Hotel deleted successfully' });
+  } catch (error) {
+    console.error('Delete hotel error:', error);
+    res.status(500).json({ success: false, message: 'Failed to delete hotel', error: error.message });
+  } finally {
+    connection.release();
+  }
+};
+
+// Delete Car
+const deleteCar = async (req, res) => {
+  const connection = await mysqlPool.getConnection();
+  try {
+    const { id } = req.params;
+    
+    await connection.execute(
+      'UPDATE cars SET is_active = FALSE WHERE car_id = ?',
+      [id]
+    );
+    
+    res.json({ success: true, message: 'Car deleted successfully' });
+  } catch (error) {
+    console.error('Delete car error:', error);
+    res.status(500).json({ success: false, message: 'Failed to delete car', error: error.message });
+  } finally {
+    connection.release();
+  }
+};
+
 module.exports = {
   addFlight,
   getAllFlights,
+  deleteFlight,
   addHotel,
   getAllHotels,
+  deleteHotel,
   addCar,
   getAllCars,
+  deleteCar,
   updateCar,
   updateHotel,
   updateFlight,

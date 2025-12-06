@@ -446,7 +446,10 @@ const Users = () => {
                   </TableCell>
                   <TableCell>
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                      <Avatar sx={{ width: 32, height: 32, bgcolor: 'primary.main' }}>
+                      <Avatar 
+                        src={user.profile_image} 
+                        sx={{ width: 32, height: 32, bgcolor: 'primary.main' }}
+                      >
                         {user.first_name?.charAt(0)?.toUpperCase() || 'U'}
                       </Avatar>
                       {user.first_name} {user.last_name}

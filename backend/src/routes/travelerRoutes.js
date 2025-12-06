@@ -21,6 +21,9 @@ router.get('/bookings/:userId', travelerController.getUserBookings);
 // Cancel booking
 router.put('/bookings/:bookingId/cancel', travelerController.cancelBooking);
 
+// Update user profile
+router.put('/profile/:userId', travelerController.updateProfile);
+
 // Reviews
 router.post('/reviews', validateReview, reviewsController.createReview);
 router.get('/reviews/:listingType/:listingId', reviewsController.getReviewsByListing);

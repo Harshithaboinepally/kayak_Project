@@ -15,11 +15,14 @@ import {
 } from '@mui/material';
 import { Person, Save, PhotoCamera, Delete } from '@mui/icons-material';
 import { useAuth } from '../context/AuthContext';
+import { travelerAPI } from '../services/api';
 
 const Profile = () => {
   const { user, updateUser, logout } = useAuth();
   const navigate = useNavigate();
   const [success, setSuccess] = useState('');
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
   const [profileImage, setProfileImage] = useState('');
   const [imageFile, setImageFile] = useState(null);
   
@@ -93,17 +96,44 @@ const Profile = () => {
     setImageFile(null);
   };
 
-  const handleSave = () => {
-    // In a real app, you would upload the image to a server first
-    // For now, we'll store the base64 data URL
-    const updatedData = {
-      ...user,
-      ...formData,
-      profile_picture_url: profileImage
-    };
-    updateUser(updatedData);
-    setSuccess('Profile updated successfully!');
-    setTimeout(() => setSuccess(''), 3000);
+  const handleSave = async () => {
+    setLoading(true);
+    setError('');
+    setSuccess('');
+    
+    try {
+      // Call backend API to update profile
+      const response = await travelerAPI.updateProfile(user.user_id, {
+        first_name: formData.first_name,
+        last_name: formData.last_name,
+        phone: formData.phone,
+        address: formData.address,
+        city: formData.city,
+        state: formData.state,
+        zip_code: formData.zipcode,
+        profile_image: profileImage
+      });
+
+      if (response.data.success) {
+        // Update local user data
+        const updatedUser = {
+          ...user,
+          ...response.data.data,
+          profile_picture_url: response.data.data.profile_image
+        };
+        updateUser(updatedUser);
+        setSuccess('Profile updated successfully!');
+        setTimeout(() => setSuccess(''), 3000);
+      } else {
+        setError(response.data.message || 'Failed to update profile');
+      }
+    } catch (err) {
+      console.error('Update profile error:', err);
+      console.error('Error response:', err.response?.data);
+      setError(err.response?.data?.error || err.response?.data?.message || 'Failed to update profile');
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleLogout = () => {
@@ -178,6 +208,7 @@ const Profile = () => {
           </Box>
 
           {success && <Alert severity="success" sx={{ mb: 3 }}>{success}</Alert>}
+          {error && <Alert severity="error" sx={{ mb: 3 }}>{error}</Alert>}
 
           <Typography variant="h6" fontWeight={600} sx={{ mb: 2 }}>
             Personal Information
@@ -272,8 +303,8 @@ const Profile = () => {
             <Button variant="outlined" color="error" onClick={handleLogout}>
               Sign Out
             </Button>
-            <Button variant="contained" startIcon={<Save />} onClick={handleSave}>
-              Save Changes
+            <Button variant="contained" startIcon={<Save />} onClick={handleSave} disabled={loading}>
+              {loading ? 'Saving...' : 'Save Changes'}
             </Button>
           </Box>
         </Paper>

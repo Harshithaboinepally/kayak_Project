@@ -63,42 +63,6 @@ const Navbar = () => {
 
         {/* Navigation Links */}
         <Box sx={{ display: { xs: 'none', md: 'flex' }, gap: 1 }}>
-          <Button
-            component={Link}
-            to="/?tab=flights"
-            startIcon={<Flight />}
-            sx={{ color: 'text.secondary' }}
-          >
-            Flights
-          </Button>
-          <Button
-            component={Link}
-            to="/?tab=hotels"
-            startIcon={<Hotel />}
-            sx={{ color: 'text.secondary' }}
-          >
-            Hotels
-          </Button>
-          <Button
-            component={Link}
-            to="/?tab=cars"
-            startIcon={<DirectionsCar />}
-            sx={{ color: 'text.secondary' }}
-          >
-            Cars
-          </Button>
-          <Button
-            component={Link}
-            to="/ai-assistant"
-            startIcon={<SmartToy />}
-            sx={{ 
-              color: 'white',
-              bgcolor: 'primary.main',
-              '&:hover': { bgcolor: 'primary.dark' }
-            }}
-          >
-            AI Concierge
-          </Button>
         </Box>
 
         {/* User Menu */}
@@ -114,7 +78,10 @@ const Navbar = () => {
                 My Trips
               </Button>
               <IconButton onClick={handleMenuOpen}>
-                <Avatar sx={{ bgcolor: 'primary.main', width: 36, height: 36 }}>
+                <Avatar 
+                  src={user.profile_picture_url || user.profile_image} 
+                  sx={{ bgcolor: 'primary.main', width: 36, height: 36 }}
+                >
                   {user.first_name?.charAt(0) || 'U'}
                 </Avatar>
               </IconButton>
@@ -123,16 +90,24 @@ const Navbar = () => {
                 open={Boolean(anchorEl)}
                 onClose={handleMenuClose}
                 PaperProps={{
-                  sx: { width: 200, mt: 1 },
+                  sx: { width: 220, mt: 1 },
                 }}
               >
-                <Box sx={{ px: 2, py: 1 }}>
-                  <Typography variant="subtitle1" fontWeight={600}>
-                    {user.first_name} {user.last_name}
-                  </Typography>
-                  <Typography variant="body2" color="text.secondary">
-                    {user.email}
-                  </Typography>
+                <Box sx={{ px: 2, py: 1.5, display: 'flex', alignItems: 'center', gap: 1.5 }}>
+                  <Avatar 
+                    src={user.profile_picture_url || user.profile_image} 
+                    sx={{ bgcolor: 'primary.main', width: 48, height: 48 }}
+                  >
+                    {user.first_name?.charAt(0) || 'U'}
+                  </Avatar>
+                  <Box>
+                    <Typography variant="subtitle1" fontWeight={600}>
+                      {user.first_name} {user.last_name}
+                    </Typography>
+                    <Typography variant="body2" color="text.secondary" sx={{ fontSize: '0.75rem' }}>
+                      {user.email}
+                    </Typography>
+                  </Box>
                 </Box>
                 <Divider />
                 <MenuItem component={Link} to="/profile" onClick={handleMenuClose}>

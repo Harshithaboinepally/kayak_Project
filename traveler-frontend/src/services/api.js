@@ -31,6 +31,7 @@ export const listingsAPI = {
 export const travelerAPI = {
   register: (userData) => travelerApi.post('/register', userData),
   login: (credentials) => travelerApi.post('/login', credentials),
+  updateProfile: (userId, profileData) => travelerApi.put(`/profile/${userId}`, profileData),
   createBooking: (bookingData) => travelerApi.post('/bookings', bookingData),
   getUserBookings: (userId) => travelerApi.get(`/bookings/${userId}`),
   cancelBooking: (bookingId) => travelerApi.put(`/bookings/${bookingId}/cancel`),
