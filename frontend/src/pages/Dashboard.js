@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Container,
   Grid,
@@ -43,8 +44,19 @@ import axios from 'axios';
 
 const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#8884d8'];
 
-const StatCard = ({ title, value, icon, color, subtitle }) => (
-  <Card sx={{ height: '100%' }}>
+const StatCard = ({ title, value, icon, color, subtitle, onClick }) => (
+  <Card 
+    sx={{ 
+      height: '100%',
+      cursor: onClick ? 'pointer' : 'default',
+      transition: 'transform 0.2s, box-shadow 0.2s',
+      '&:hover': onClick ? {
+        transform: 'translateY(-4px)',
+        boxShadow: 4,
+      } : {}
+    }}
+    onClick={onClick}
+  >
     <CardContent>
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
         <Box>
@@ -75,6 +87,7 @@ const StatCard = ({ title, value, icon, color, subtitle }) => (
 );
 
 const Dashboard = () => {
+  const navigate = useNavigate();
   const [stats, setStats] = useState({
     totalUsers: 0,
     totalRevenue: 0,
@@ -202,11 +215,12 @@ const Dashboard = () => {
       <Grid container spacing={3} sx={{ mb: 4 }}>
         <Grid item xs={12} sm={6} md={3}>
           <StatCard
-            title="Total Users"
+            title="Active Users"
             value={loading ? '...' : stats.totalUsers.toLocaleString()}
             icon={<People sx={{ color: 'white', fontSize: 32 }} />}
             color="primary.main"
             subtitle="Registered travelers"
+            onClick={() => navigate('/users')}
           />
         </Grid>
 
@@ -217,6 +231,7 @@ const Dashboard = () => {
             icon={<AttachMoney sx={{ color: 'white', fontSize: 32 }} />}
             color="success.main"
             subtitle="From all bookings"
+            onClick={() => navigate('/billing')}
           />
         </Grid>
 
@@ -227,6 +242,7 @@ const Dashboard = () => {
             icon={<BookOnline sx={{ color: 'white', fontSize: 32 }} />}
             color="info.main"
             subtitle={`${stats.completedBookings} completed`}
+            onClick={() => navigate('/analytics')}
           />
         </Grid>
 
@@ -237,6 +253,7 @@ const Dashboard = () => {
             icon={<Hotel sx={{ color: 'white', fontSize: 32 }} />}
             color="warning.main"
             subtitle={`${stats.totalFlights} flights, ${stats.totalHotels} hotels, ${stats.totalCars} cars`}
+            onClick={() => navigate('/listings')}
           />
         </Grid>
       </Grid>

@@ -12,6 +12,7 @@ import Users from './pages/Users';
 import Billing from './pages/Billing';
 import Analytics from './pages/Analytics';
 import ProviderPortal from './pages/ProviderPortal';
+import AdminProfile from './pages/AdminProfile';
 
 const theme = createTheme({
   palette: {
@@ -47,6 +48,7 @@ function App() {
               <Route path="users" element={<Users />} />
               <Route path="billing" element={<Billing />} />
               <Route path="analytics" element={<Analytics />} />
+              <Route path="profile" element={<AdminProfile />} />
             </Route>
             <Route path="*" element={<Navigate to="/dashboard" replace />} />
           </Routes>

@@ -61,8 +61,18 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  const updateAdmin = (updatedData) => {
+    setAdmin(updatedData);
+    // Also update in localStorage if needed
+    const token = localStorage.getItem('adminToken');
+    if (token) {
+      // Store updated admin data
+      localStorage.setItem('adminData', JSON.stringify(updatedData));
+    }
+  };
+
   return (
-    <AuthContext.Provider value={{ admin, login, logout, loading }}>
+    <AuthContext.Provider value={{ admin, login, logout, updateAdmin, loading }}>
       {children}
     </AuthContext.Provider>
   );

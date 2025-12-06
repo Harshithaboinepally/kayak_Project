@@ -206,6 +206,27 @@ const SearchResults = () => {
     }
   };
 
+  // Render review summary (stars + count) for card display
+  const renderReviewSummary = (listingType, id) => {
+    const key = `${listingType}:${id}`;
+    const data = reviewsMap[key];
+    if (!data || !data.aggregate) return null;
+    const { aggregate } = data;
+    if (!aggregate.totalReviews || aggregate.totalReviews === 0) return null;
+    
+    return (
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+        <Star sx={{ color: '#FFB400', fontSize: 18 }} />
+        <Typography variant="body2" fontWeight={600}>
+          {aggregate.avgRating.toFixed(1)}
+        </Typography>
+        <Typography variant="body2" color="text.secondary">
+          ({aggregate.totalReviews} {aggregate.totalReviews === 1 ? 'review' : 'reviews'})
+        </Typography>
+      </Box>
+    );
+  };
+
   const renderReviews = (listingType, id) => {
     const key = `${listingType}:${id}`;
     const data = reviewsMap[key];
@@ -429,20 +450,26 @@ const SearchResults = () => {
     fetchData();
   }, [type, fromCity, toCity, carLocation, minSeats, tripType, priceRange, sortBy]);
 
-  // Load images for all hotels and cars when results change
+  // Load images and reviews for all listings when results change
   useEffect(() => {
-    const loadAllImages = async () => {
+    const loadAllImagesAndReviews = async () => {
       if (type === 'hotels' && results.length > 0) {
         for (const hotel of results) {
           await loadImages('HOTEL', hotel.id);
+          await loadReviews('HOTEL', hotel.id);
         }
       } else if (type === 'cars' && results.length > 0) {
         for (const car of results) {
           await loadImages('CAR', car.id);
+          await loadReviews('CAR', car.id);
+        }
+      } else if (type === 'flights' && results.length > 0) {
+        for (const flight of results) {
+          await loadReviews('FLIGHT', flight.id);
         }
       }
     };
-    loadAllImages();
+    loadAllImagesAndReviews();
   }, [results, type]);
 
   const handleBooking = (item, provider, itemType) => {
@@ -512,6 +539,7 @@ const SearchResults = () => {
                   sx={{ mt: 0.5 }}
                 />
               )}
+              {renderReviewSummary('FLIGHT', flight.id)}
             </Grid>
             <Grid item xs={6} md={2}>
               <Box sx={{ textAlign: 'right' }}>
@@ -632,10 +660,8 @@ const SearchResults = () => {
                 {[...Array(hotel.stars)].map((_, i) => (
                   <Star key={i} sx={{ color: '#ffc107', fontSize: 18 }} />
                 ))}
-                <Typography variant="body2" sx={{ ml: 1 }}>
-                  {hotel.rating} ({hotel.reviews} reviews)
-                </Typography>
               </Box>
+              {renderReviewSummary('HOTEL', hotel.id)}
               <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5, mt: 1 }}>
                 {hotel.amenities.map((a, idx) => (
                   <Chip key={idx} label={a} size="small" variant="outlined" />
@@ -736,6 +762,7 @@ const SearchResults = () => {
                 <Chip label={`${car.bags} bags`} size="small" variant="outlined" />
                 <Chip label={car.transmission} size="small" variant="outlined" />
               </Box>
+              {renderReviewSummary('CAR', car.id)}
               <Typography variant="body2" color={hasCars ? 'success.main' : 'error.main'} sx={{ mt: 1 }}>
                 {car.carsAvailable} cars available
               </Typography>
