@@ -96,10 +96,10 @@ const startServer = async () => {
     await testMySQLConnection();
     await connectMongoDB();
     
-    // Connect to Redis
+    // Connect to Redis (optional - won't crash if unavailable)
     await connectRedis();
     
-    // Connect to Kafka
+    // Connect to Kafka (optional)
     await connectKafka();
     
     // Start server
