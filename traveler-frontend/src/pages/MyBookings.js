@@ -17,6 +17,8 @@ import {
   Hotel,
   DirectionsCar,
   CalendarMonth,
+  AccessTime,
+  LocationOn,
 } from '@mui/icons-material';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
@@ -56,6 +58,13 @@ const MyBookings = () => {
           totalPrice: b.total_price,
           status: b.status.toLowerCase(),
           referenceId: b.reference_id,
+          // Car specific details
+          pickupTime: b.pickup_time,
+          dropoffTime: b.dropoff_time,
+          carModel: b.car_model,
+          carType: b.car_type,
+          seats: b.seats,
+          transmission: b.transmission,
         }));
         setBookings(transformedBookings);
       }
@@ -169,13 +178,45 @@ const MyBookings = () => {
                         )}
                         {booking.type === 'cars' && (
                           <>
-                            <Typography color="text.secondary">
-                              {booking.company}
+                            <Typography color="text.secondary" fontWeight={600}>
+                              {booking.carModel || booking.company}
                             </Typography>
-                            <Typography variant="body2" color="text.secondary">
+                            <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', mt: 0.5 }}>
+                              {booking.carType && (
+                                <Chip 
+                                  label={booking.carType} 
+                                  size="small" 
+                                  variant="outlined"
+                                  sx={{ fontSize: '0.7rem', height: 22 }}
+                                />
+                              )}
+                              {booking.seats && (
+                                <Chip 
+                                  label={`${booking.seats} seats`} 
+                                  size="small" 
+                                  variant="outlined"
+                                  sx={{ fontSize: '0.7rem', height: 22 }}
+                                />
+                              )}
+                              {booking.transmission && (
+                                <Chip 
+                                  label={booking.transmission} 
+                                  size="small" 
+                                  variant="outlined"
+                                  sx={{ fontSize: '0.7rem', height: 22 }}
+                                />
+                              )}
+                            </Box>
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mt: 1 }}>
+                              <LocationOn sx={{ fontSize: 16, color: 'text.secondary' }} />
+                              <Typography variant="body2" color="text.secondary">
+                                {booking.location || 'Location not specified'}
+                              </Typography>
+                            </Box>
+                            <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
                               Provider: {booking.providerName}
                             </Typography>
-                            <Typography variant="body2" color="primary.main" fontWeight={600}>
+                            <Typography variant="caption" color="primary.main" fontWeight={600} sx={{ display: 'block', mt: 0.5 }}>
                               Car ID: {booking.referenceId}
                             </Typography>
                           </>
@@ -190,14 +231,40 @@ const MyBookings = () => {
                         </Box>
                         {(booking.type === 'cars' || booking.type === 'hotels') && booking.endDate ? (
                           <>
-                            <Typography variant="body2" color="text.secondary">
-                              From: {new Date(booking.startDate).toLocaleDateString()}
-                            </Typography>
-                            <Typography variant="body2" color="text.secondary">
-                              To: {new Date(booking.endDate).toLocaleDateString()}
-                            </Typography>
-                            <Typography variant="caption" color="primary.main">
-                              ({Math.ceil((new Date(booking.endDate) - new Date(booking.startDate)) / (1000 * 60 * 60 * 24))} days)
+                            <Box sx={{ mb: 1 }}>
+                              <Typography variant="body2" color="text.secondary" fontWeight={500}>
+                                Pickup:
+                              </Typography>
+                              <Typography variant="body2" color="text.primary">
+                                {new Date(booking.startDate).toLocaleDateString()}
+                              </Typography>
+                              {booking.type === 'cars' && booking.pickupTime && (
+                                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mt: 0.5 }}>
+                                  <AccessTime sx={{ fontSize: 14, color: 'success.main' }} />
+                                  <Typography variant="caption" color="success.main" fontWeight={600}>
+                                    {booking.pickupTime}
+                                  </Typography>
+                                </Box>
+                              )}
+                            </Box>
+                            <Box>
+                              <Typography variant="body2" color="text.secondary" fontWeight={500}>
+                                {booking.type === 'cars' ? 'Dropoff:' : 'Check-out:'}
+                              </Typography>
+                              <Typography variant="body2" color="text.primary">
+                                {new Date(booking.endDate).toLocaleDateString()}
+                              </Typography>
+                              {booking.type === 'cars' && booking.dropoffTime && (
+                                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mt: 0.5 }}>
+                                  <AccessTime sx={{ fontSize: 14, color: 'error.main' }} />
+                                  <Typography variant="caption" color="error.main" fontWeight={600}>
+                                    {booking.dropoffTime}
+                                  </Typography>
+                                </Box>
+                              )}
+                            </Box>
+                            <Typography variant="caption" color="primary.main" sx={{ display: 'block', mt: 1, fontWeight: 600 }}>
+                              Duration: {Math.ceil((new Date(booking.endDate) - new Date(booking.startDate)) / (1000 * 60 * 60 * 24))} days
                             </Typography>
                           </>
                         ) : (
@@ -205,8 +272,8 @@ const MyBookings = () => {
                             {new Date(booking.date).toLocaleDateString()}
                           </Typography>
                         )}
-                        <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
-                          Confirmation: {booking.confirmationNumber}
+                        <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1.5, bgcolor: 'grey.100', p: 0.5, borderRadius: 1 }}>
+                          Confirmation: <strong>{booking.confirmationNumber}</strong>
                         </Typography>
                       </Grid>
                       <Grid item xs={12} md={2}>

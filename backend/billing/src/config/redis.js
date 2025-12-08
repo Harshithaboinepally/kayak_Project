@@ -1,10 +1,15 @@
 const redis = require('redis');
 require('dotenv').config();
 
+const host = process.env.REDIS_HOST || 'redis';
+const port = Number(process.env.REDIS_PORT || 6379);
+
+console.log('🔧 Redis config:', { host, port });
+
 const redisClient = redis.createClient({
   socket: {
-    host: process.env.REDIS_HOST,
-    port: process.env.REDIS_PORT
+    host,
+    port
   }
 });
 
@@ -16,7 +21,6 @@ redisClient.on('error', (err) => {
   console.error('❌ Redis connection error:', err);
 });
 
-// Connect to Redis
 (async () => {
   try {
     await redisClient.connect();

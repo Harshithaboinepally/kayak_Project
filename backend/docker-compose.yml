@@ -4,7 +4,6 @@ services:
   # ============================================
   # INFRASTRUCTURE SERVICES
   # ============================================
-  
   mysql:
     image: mysql:8.0
     container_name: kayak-mysql
@@ -34,7 +33,7 @@ services:
     environment:
       MONGO_INITDB_ROOT_USERNAME: ${MONGO_USER:-kayak_admin}
       MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:-kayak_mongo_2024}
-      MONGO_INITDB_DATABASE: ${MONGO_DATABASE:-kayak_analytics}
+      MONGO_INITDB_DATABASE: ${MONGO_DATABASE:-kayak_admin}
     ports:
       - "27017:27017"
     volumes:
@@ -116,113 +115,75 @@ services:
   # APPLICATION SERVICES
   # ============================================
 
-  admin-backend:
+  backend:
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: kayak-admin-backend
+    container_name: kayak-backend
     restart: unless-stopped
     depends_on:
-      mysql:
-        condition: service_healthy
-      mongodb:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-      kafka:
-        condition: service_healthy
+      - mysql
+      - mongodb
+      - redis
+      - kafka
     environment:
-      NODE_ENV: production
+      NODE_ENV: development
       PORT: 5001
-      # MySQL
+
+      # MySQL - use service name, NOT localhost
       MYSQL_HOST: mysql
       MYSQL_PORT: 3306
-      MYSQL_USER: ${MYSQL_USER:-kayak_user}
-      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-kayak_pass_2024}
-      MYSQL_DATABASE: ${MYSQL_DATABASE:-kayak_db}
-      # MongoDB
-      MONGODB_URI: mongodb://${MONGO_USER:-kayak_admin}:${MONGO_PASSWORD:-kayak_mongo_2024}@mongodb:27017/${MONGO_DATABASE:-kayak_analytics}?authSource=admin
-      # Redis
+      MYSQL_USER: kayak_user
+      MYSQL_PASSWORD: kayak_pass_2024
+      MYSQL_DATABASE: kayak_db
+
+      # MongoDB - use service name
+      MONGODB_URI: mongodb://mongodb:27017/kayak_admin
+
+      # Redis - IMPORTANT
       REDIS_HOST: redis
       REDIS_PORT: 6379
-      # Kafka
+      REDIS_PASSWORD:
+
+      # Kafka - use Docker service name
       KAFKA_BROKERS: kafka:9092
-      # JWT
-      JWT_SECRET: ${JWT_SECRET:-kayak_jwt_secret_key_2024_secure}
-      JWT_EXPIRES_IN: 24h
+
+      # JWT / others
+      JWT_SECRET: your_super_secret_jwt_key_change_this_in_production
+      JWT_EXPIRE: 24h
+      ALLOWED_ORIGINS: http://localhost:3000,http://localhost:3001
+
     ports:
       - "5001:5001"
-    volumes:
-      - ./logs:/app/logs
-      - ./uploads:/app/uploads
     networks:
       - kayak-network
-    healthcheck:
-      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:5001/health"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
 
-  billing-service:
-    build:
-      context: ./billing
-      dockerfile: Dockerfile
-    container_name: kayak-billing-service
-    restart: unless-stopped
-    depends_on:
-      mysql:
-        condition: service_healthy
-      mongodb:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-      kafka:
-        condition: service_healthy
-    environment:
-      NODE_ENV: production
-      PORT: 5002
-      # MySQL
-      MYSQL_HOST: mysql
-      MYSQL_PORT: 3306
-      MYSQL_USER: ${MYSQL_USER:-kayak_user}
-      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-kayak_pass_2024}
-      MYSQL_DATABASE: ${MYSQL_DATABASE:-kayak_db}
-      # MongoDB
-      MONGODB_URI: mongodb://${MONGO_USER:-kayak_admin}:${MONGO_PASSWORD:-kayak_mongo_2024}@mongodb:27017/${MONGO_DATABASE:-kayak_analytics}?authSource=admin
-      # Redis
-      REDIS_HOST: redis
-      REDIS_PORT: 6379
-      # Kafka
-      KAFKA_BROKERS: kafka:9092
-      # JWT
-      JWT_SECRET: ${JWT_SECRET:-kayak_jwt_secret_key_2024_secure}
-    ports:
-      - "5002:5002"
-    networks:
-      - kayak-network
-    healthcheck:
-      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:5002/health"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
 
   admin-frontend:
     build:
-      context: ../kayak-admin-frontend
+      context: ../frontend
       dockerfile: Dockerfile
     container_name: kayak-admin-frontend
     restart: unless-stopped
     depends_on:
-      - admin-backend
+      - backend
     ports:
       - "3000:80"
     networks:
       - kayak-network
-    healthcheck:
-      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:80/health"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
+
+  traveler-frontend:
+    build:
+      context: ../traveler-frontend
+      dockerfile: Dockerfile
+    container_name: kayak-traveler-frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "3001:80"
+    networks:
+      - kayak-network
 
 # ============================================
 # NETWORKS
@@ -250,4 +211,3 @@ volumes:
     driver: local
   kafka_data:
     driver: local
-

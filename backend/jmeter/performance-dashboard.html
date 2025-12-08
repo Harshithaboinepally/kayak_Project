@@ -1,0 +1,959 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kayak Performance Analytics</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-primary: #0a0a0f;
+            --bg-secondary: #12121a;
+            --bg-card: linear-gradient(145deg, #16161f 0%, #1a1a25 100%);
+            --border: rgba(255,255,255,0.06);
+            --text-primary: #ffffff;
+            --text-secondary: #8b8b9e;
+            --accent-red: #ff4757;
+            --accent-cyan: #00d4ff;
+            --accent-purple: #a855f7;
+            --accent-green: #00d26a;
+            --accent-orange: #ff9f43;
+            --accent-blue: #3b82f6;
+            --glow-cyan: 0 0 30px rgba(0,212,255,0.3);
+            --glow-purple: 0 0 30px rgba(168,85,247,0.3);
+            --glow-green: 0 0 30px rgba(0,210,106,0.3);
+        }
+        
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+        
+        /* Animated Background */
+        .bg-gradient {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: 
+                radial-gradient(ellipse at 20% 20%, rgba(0,212,255,0.08) 0%, transparent 50%),
+                radial-gradient(ellipse at 80% 80%, rgba(168,85,247,0.08) 0%, transparent 50%),
+                radial-gradient(ellipse at 50% 50%, rgba(0,210,106,0.05) 0%, transparent 60%);
+            pointer-events: none;
+            z-index: 0;
+        }
+        
+        .container {
+            position: relative;
+            z-index: 1;
+            max-width: 1500px;
+            margin: 0 auto;
+            padding: 20px 30px;
+        }
+        
+        /* Header */
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 20px 30px;
+            background: var(--bg-card);
+            border-radius: 20px;
+            border: 1px solid var(--border);
+            margin-bottom: 25px;
+            backdrop-filter: blur(20px);
+        }
+        
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+        
+        .logo-icon {
+            width: 55px;
+            height: 55px;
+            background: linear-gradient(135deg, var(--accent-cyan), var(--accent-purple));
+            border-radius: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 26px;
+            box-shadow: var(--glow-cyan);
+        }
+        
+        .logo-text h1 {
+            font-size: 1.6em;
+            font-weight: 800;
+            background: linear-gradient(90deg, #fff, var(--accent-cyan));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        
+        .logo-text p {
+            font-size: 0.8em;
+            color: var(--text-secondary);
+            margin-top: 2px;
+        }
+        
+        .header-metrics {
+            display: flex;
+            gap: 40px;
+        }
+        
+        .header-metric {
+            text-align: center;
+        }
+        
+        .header-metric-value {
+            font-size: 1.8em;
+            font-weight: 800;
+            background: linear-gradient(135deg, var(--accent-cyan), var(--accent-purple));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        
+        .header-metric-label {
+            font-size: 0.7em;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            margin-top: 3px;
+        }
+        
+        /* Navigation Pills */
+        .nav-pills {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 25px;
+            padding: 8px;
+            background: var(--bg-secondary);
+            border-radius: 16px;
+            border: 1px solid var(--border);
+            width: fit-content;
+        }
+        
+        .nav-pill {
+            padding: 12px 24px;
+            border-radius: 12px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 0.9em;
+            color: var(--text-secondary);
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .nav-pill:hover {
+            color: var(--text-primary);
+            background: rgba(255,255,255,0.05);
+        }
+        
+        .nav-pill.active {
+            background: linear-gradient(135deg, var(--accent-cyan), var(--accent-purple));
+            color: white;
+            box-shadow: var(--glow-cyan);
+        }
+        
+        .nav-pill.active.hotels {
+            background: linear-gradient(135deg, var(--accent-orange), #ff6b35);
+            box-shadow: 0 0 30px rgba(255,159,67,0.4);
+        }
+        
+        .nav-pill.active.flights {
+            background: linear-gradient(135deg, var(--accent-blue), #2563eb);
+            box-shadow: 0 0 30px rgba(59,130,246,0.4);
+        }
+        
+        .nav-pill.active.cars {
+            background: linear-gradient(135deg, var(--accent-green), #00a854);
+            box-shadow: var(--glow-green);
+        }
+        
+        /* Pages */
+        .page { display: none; animation: fadeIn 0.4s ease; }
+        .page.active { display: block; }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        /* Grid */
+        .grid { display: grid; gap: 20px; margin-bottom: 20px; }
+        .grid-4 { grid-template-columns: repeat(4, 1fr); }
+        .grid-3 { grid-template-columns: repeat(3, 1fr); }
+        .grid-2 { grid-template-columns: repeat(2, 1fr); }
+        .grid-2-1 { grid-template-columns: 2fr 1fr; }
+        .grid-1-2 { grid-template-columns: 1fr 2fr; }
+        
+        /* Cards */
+        .card {
+            background: var(--bg-card);
+            border-radius: 20px;
+            padding: 24px;
+            border: 1px solid var(--border);
+            backdrop-filter: blur(10px);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+        
+        .card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+        }
+        
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+        
+        .card-title {
+            font-size: 0.95em;
+            font-weight: 700;
+            color: var(--text-primary);
+        }
+        
+        .card-subtitle {
+            font-size: 0.75em;
+            color: var(--text-secondary);
+            margin-top: 3px;
+        }
+        
+        .card-badge {
+            padding: 6px 14px;
+            border-radius: 30px;
+            font-size: 0.7em;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        
+        .badge-cyan { background: rgba(0,212,255,0.15); color: var(--accent-cyan); }
+        .badge-orange { background: rgba(255,159,67,0.15); color: var(--accent-orange); }
+        .badge-blue { background: rgba(59,130,246,0.15); color: var(--accent-blue); }
+        .badge-green { background: rgba(0,210,106,0.15); color: var(--accent-green); }
+        .badge-purple { background: rgba(168,85,247,0.15); color: var(--accent-purple); }
+        
+        /* KPI Cards */
+        .kpi-card {
+            background: var(--bg-card);
+            border-radius: 20px;
+            padding: 24px;
+            border: 1px solid var(--border);
+            position: relative;
+            overflow: hidden;
+            transition: all 0.3s ease;
+        }
+        
+        .kpi-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            border-radius: 20px 20px 0 0;
+        }
+        
+        .kpi-card.base::before { background: linear-gradient(90deg, var(--accent-red), #ff6b6b); }
+        .kpi-card.cache::before { background: linear-gradient(90deg, var(--accent-cyan), #00b4d8); }
+        .kpi-card.kafka::before { background: linear-gradient(90deg, var(--accent-purple), #c084fc); }
+        .kpi-card.optimized::before { background: linear-gradient(90deg, var(--accent-green), #00f5a0); }
+        
+        .kpi-card:hover {
+            transform: translateY(-5px);
+        }
+        
+        .kpi-card.base:hover { box-shadow: 0 10px 40px rgba(255,71,87,0.2); }
+        .kpi-card.cache:hover { box-shadow: var(--glow-cyan); }
+        .kpi-card.kafka:hover { box-shadow: var(--glow-purple); }
+        .kpi-card.optimized:hover { box-shadow: var(--glow-green); }
+        
+        .kpi-icon {
+            width: 45px;
+            height: 45px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            margin-bottom: 15px;
+        }
+        
+        .kpi-card.base .kpi-icon { background: rgba(255,71,87,0.15); }
+        .kpi-card.cache .kpi-icon { background: rgba(0,212,255,0.15); }
+        .kpi-card.kafka .kpi-icon { background: rgba(168,85,247,0.15); }
+        .kpi-card.optimized .kpi-icon { background: rgba(0,210,106,0.15); }
+        
+        .kpi-label {
+            font-size: 0.75em;
+            color: var(--text-secondary);
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        
+        .kpi-value {
+            font-size: 2.4em;
+            font-weight: 800;
+            margin: 8px 0;
+            line-height: 1;
+        }
+        
+        .kpi-card.base .kpi-value { color: var(--accent-red); }
+        .kpi-card.cache .kpi-value { color: var(--accent-cyan); }
+        .kpi-card.kafka .kpi-value { color: var(--accent-purple); }
+        .kpi-card.optimized .kpi-value { color: var(--accent-green); }
+        
+        .kpi-unit {
+            font-size: 0.35em;
+            color: var(--text-secondary);
+            font-weight: 600;
+        }
+        
+        .kpi-change {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 0.8em;
+            font-weight: 600;
+        }
+        
+        .kpi-change.up { background: rgba(0,210,106,0.15); color: var(--accent-green); }
+        .kpi-change.down { background: rgba(255,71,87,0.15); color: var(--accent-red); }
+        .kpi-change.neutral { background: rgba(139,139,158,0.15); color: var(--text-secondary); }
+        
+        /* Chart Container */
+        .chart-container {
+            height: 250px;
+            position: relative;
+        }
+        
+        /* Gauge Display */
+        .gauge-display {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            text-align: center;
+        }
+        
+        .gauge-value {
+            font-size: 4em;
+            font-weight: 800;
+            line-height: 1;
+        }
+        
+        .gauge-label {
+            font-size: 1em;
+            color: var(--text-secondary);
+            margin-top: 10px;
+            font-weight: 500;
+        }
+        
+        .gauge-badge {
+            margin-top: 15px;
+            padding: 8px 20px;
+            border-radius: 30px;
+            font-size: 0.9em;
+            font-weight: 700;
+        }
+        
+        /* Progress Bars */
+        .progress-list {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+        
+        .progress-item {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+        
+        .progress-label {
+            width: 80px;
+            font-size: 0.85em;
+            font-weight: 600;
+            color: var(--text-secondary);
+        }
+        
+        .progress-bar-container {
+            flex: 1;
+            height: 12px;
+            background: rgba(255,255,255,0.05);
+            border-radius: 10px;
+            overflow: hidden;
+        }
+        
+        .progress-bar {
+            height: 100%;
+            border-radius: 10px;
+            transition: width 1s ease;
+        }
+        
+        .progress-bar.base { background: linear-gradient(90deg, var(--accent-red), #ff6b6b); }
+        .progress-bar.cache { background: linear-gradient(90deg, var(--accent-cyan), #00b4d8); }
+        .progress-bar.kafka { background: linear-gradient(90deg, var(--accent-purple), #c084fc); }
+        .progress-bar.optimized { background: linear-gradient(90deg, var(--accent-green), #00f5a0); }
+        
+        .progress-value {
+            width: 70px;
+            text-align: right;
+            font-size: 0.9em;
+            font-weight: 700;
+        }
+        
+        /* Stats Grid */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+        }
+        
+        .stat-box {
+            background: rgba(255,255,255,0.03);
+            border-radius: 12px;
+            padding: 18px;
+            text-align: center;
+        }
+        
+        .stat-value {
+            font-size: 1.6em;
+            font-weight: 800;
+        }
+        
+        .stat-label {
+            font-size: 0.75em;
+            color: var(--text-secondary);
+            margin-top: 5px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        
+        /* Table */
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        
+        .data-table th {
+            text-align: left;
+            padding: 14px 16px;
+            font-size: 0.7em;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            color: var(--text-secondary);
+            border-bottom: 1px solid var(--border);
+            font-weight: 600;
+        }
+        
+        .data-table td {
+            padding: 16px;
+            border-bottom: 1px solid var(--border);
+            font-size: 0.9em;
+        }
+        
+        .data-table tr:last-child td {
+            border-bottom: none;
+        }
+        
+        .data-table tr:hover {
+            background: rgba(255,255,255,0.02);
+        }
+        
+        .config-tag {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 14px;
+            border-radius: 8px;
+            font-weight: 600;
+            font-size: 0.85em;
+        }
+        
+        .config-tag.base { background: rgba(255,71,87,0.1); color: var(--accent-red); }
+        .config-tag.cache { background: rgba(0,212,255,0.1); color: var(--accent-cyan); }
+        .config-tag.kafka { background: rgba(168,85,247,0.1); color: var(--accent-purple); }
+        .config-tag.optimized { background: rgba(0,210,106,0.1); color: var(--accent-green); }
+        
+        .config-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+        }
+        
+        .config-dot.base { background: var(--accent-red); }
+        .config-dot.cache { background: var(--accent-cyan); }
+        .config-dot.kafka { background: var(--accent-purple); }
+        .config-dot.optimized { background: var(--accent-green); }
+        
+        .improvement-tag {
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 0.8em;
+            font-weight: 700;
+        }
+        
+        .improvement-tag.positive { background: rgba(0,210,106,0.15); color: var(--accent-green); }
+        .improvement-tag.negative { background: rgba(255,71,87,0.15); color: var(--accent-red); }
+        .improvement-tag.neutral { background: rgba(139,139,158,0.1); color: var(--text-secondary); }
+        
+        /* Footer */
+        .footer {
+            text-align: center;
+            padding: 25px;
+            color: var(--text-secondary);
+            font-size: 0.8em;
+            border-top: 1px solid var(--border);
+            margin-top: 30px;
+        }
+        
+        /* Responsive */
+        @media (max-width: 1200px) {
+            .grid-4 { grid-template-columns: repeat(2, 1fr); }
+            .grid-3 { grid-template-columns: 1fr; }
+            .grid-2, .grid-2-1, .grid-1-2 { grid-template-columns: 1fr; }
+            .header { flex-direction: column; gap: 20px; text-align: center; }
+            .header-metrics { justify-content: center; }
+        }
+    </style>
+</head>
+<body>
+    <div class="bg-gradient"></div>
+    
+    <div class="container">
+        <!-- Header -->
+        <header class="header">
+            <div class="logo">
+                <div class="logo-icon">✈️</div>
+                <div class="logo-text">
+                    <h1>Kayak Analytics</h1>
+                    <p>Performance & Scalability Dashboard</p>
+                </div>
+            </div>
+            <div class="header-metrics">
+                <div class="header-metric">
+                    <div class="header-metric-value">12K+</div>
+                    <div class="header-metric-label">Records</div>
+                </div>
+                <div class="header-metric">
+                    <div class="header-metric-value">100</div>
+                    <div class="header-metric-label">Users</div>
+                </div>
+                <div class="header-metric">
+                    <div class="header-metric-value">4</div>
+                    <div class="header-metric-label">Configs</div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Navigation -->
+        <nav class="nav-pills">
+            <div class="nav-pill active" onclick="showPage('overview', this)">📊 Overview</div>
+            <div class="nav-pill hotels" onclick="showPage('hotels', this)">🏨 Hotels</div>
+            <div class="nav-pill flights" onclick="showPage('flights', this)">✈️ Flights</div>
+            <div class="nav-pill cars" onclick="showPage('cars', this)">🚗 Cars</div>
+        </nav>
+
+        <!-- OVERVIEW PAGE -->
+        <div id="overview" class="page active">
+            <div class="grid grid-4">
+                <div class="kpi-card base">
+                    <div class="kpi-icon">🔴</div>
+                    <div class="kpi-label">B (Base)</div>
+                    <div class="kpi-value">105.8<span class="kpi-unit">ms</span></div>
+                    <span class="kpi-change neutral">Baseline</span>
+                </div>
+                <div class="kpi-card cache">
+                    <div class="kpi-icon">🔵</div>
+                    <div class="kpi-label">B+S (Cache)</div>
+                    <div class="kpi-value">87.9<span class="kpi-unit">ms</span></div>
+                    <span class="kpi-change up">↓ 16.9%</span>
+                </div>
+                <div class="kpi-card kafka">
+                    <div class="kpi-icon">🟣</div>
+                    <div class="kpi-label">B+S+K (Kafka)</div>
+                    <div class="kpi-value">92.4<span class="kpi-unit">ms</span></div>
+                    <span class="kpi-change up">↓ 12.7%</span>
+                </div>
+                <div class="kpi-card optimized">
+                    <div class="kpi-icon">🟢</div>
+                    <div class="kpi-label">B+S+K+O (Full)</div>
+                    <div class="kpi-value">108.7<span class="kpi-unit">ms</span></div>
+                    <span class="kpi-change down">↑ 2.7%</span>
+                </div>
+            </div>
+
+            <div class="grid grid-2">
+                <div class="card">
+                    <div class="card-header">
+                        <div>
+                            <div class="card-title">Response Time Comparison</div>
+                            <div class="card-subtitle">All endpoints by configuration</div>
+                        </div>
+                        <span class="card-badge badge-cyan">Bar Chart</span>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="mainBarChart"></canvas>
+                    </div>
+                </div>
+                <div class="card">
+                    <div class="card-header">
+                        <div>
+                            <div class="card-title">Performance Trend</div>
+                            <div class="card-subtitle">Response time across configs</div>
+                        </div>
+                        <span class="card-badge badge-purple">Line Chart</span>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="mainLineChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-3">
+                <div class="card">
+                    <div class="card-header">
+                        <div class="card-title">🏨 Hotels</div>
+                        <span class="card-badge badge-orange">Best: 82.8ms</span>
+                    </div>
+                    <div class="progress-list">
+                        <div class="progress-item">
+                            <div class="progress-label">Base</div>
+                            <div class="progress-bar-container"><div class="progress-bar base" style="width:74%"></div></div>
+                            <div class="progress-value">87.9ms</div>
+                        </div>
+                        <div class="progress-item">
+                            <div class="progress-label">Cache</div>
+                            <div class="progress-bar-container"><div class="progress-bar cache" style="width:69%"></div></div>
+                            <div class="progress-value">82.8ms</div>
+                        </div>
+                        <div class="progress-item">
+                            <div class="progress-label">Kafka</div>
+                            <div class="progress-bar-container"><div class="progress-bar kafka" style="width:89%"></div></div>
+                            <div class="progress-value">106.2ms</div>
+                        </div>
+                        <div class="progress-item">
+                            <div class="progress-label">Full</div>
+                            <div class="progress-bar-container"><div class="progress-bar optimized" style="width:100%"></div></div>
+                            <div class="progress-value">119.5ms</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="card">
+                    <div class="card-header">
+                        <div class="card-title">✈️ Flights</div>
+                        <span class="card-badge badge-blue">Best: 75.1ms</span>
+                    </div>
+                    <div class="progress-list">
+                        <div class="progress-item">
+                            <div class="progress-label">Base</div>
+                            <div class="progress-bar-container"><div class="progress-bar base" style="width:87%"></div></div>
+                            <div class="progress-value">112.0ms</div>
+                        </div>
+                        <div class="progress-item">
+                            <div class="progress-label">Cache</div>
+                            <div class="progress-bar-container"><div class="progress-bar cache" style="width:68%"></div></div>
+                            <div class="progress-value">87.6ms</div>
+                        </div>
+                        <div class="progress-item">
+                            <div class="progress-label">Kafka</div>
+                            <div class="progress-bar-container"><div class="progress-bar kafka" style="width:58%"></div></div>
+                            <div class="progress-value">75.1ms</div>
+                        </div>
+                        <div class="progress-item">
+                            <div class="progress-label">Full</div>
+                            <div class="progress-bar-container"><div class="progress-bar optimized" style="width:100%"></div></div>
+                            <div class="progress-value">129.0ms</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="card">
+                    <div class="card-header">
+                        <div class="card-title">🚗 Cars</div>
+                        <span class="card-badge badge-green">Best: 77.5ms</span>
+                    </div>
+                    <div class="progress-list">
+                        <div class="progress-item">
+                            <div class="progress-label">Base</div>
+                            <div class="progress-bar-container"><div class="progress-bar base" style="width:100%"></div></div>
+                            <div class="progress-value">117.4ms</div>
+                        </div>
+                        <div class="progress-item">
+                            <div class="progress-label">Cache</div>
+                            <div class="progress-bar-container"><div class="progress-bar cache" style="width:80%"></div></div>
+                            <div class="progress-value">93.4ms</div>
+                        </div>
+                        <div class="progress-item">
+                            <div class="progress-label">Kafka</div>
+                            <div class="progress-bar-container"><div class="progress-bar kafka" style="width:82%"></div></div>
+                            <div class="progress-value">95.8ms</div>
+                        </div>
+                        <div class="progress-item">
+                            <div class="progress-label">Full</div>
+                            <div class="progress-bar-container"><div class="progress-bar optimized" style="width:66%"></div></div>
+                            <div class="progress-value">77.5ms</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-title">Detailed Performance Metrics</div>
+                    <span class="card-badge badge-cyan">Data Table</span>
+                </div>
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Configuration</th>
+                            <th>Hotels</th>
+                            <th>Flights</th>
+                            <th>Cars</th>
+                            <th>Average</th>
+                            <th>Improvement</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><span class="config-tag base"><span class="config-dot base"></span>B (Base)</span></td>
+                            <td>87.9ms</td>
+                            <td>112.0ms</td>
+                            <td>117.4ms</td>
+                            <td><strong>105.8ms</strong></td>
+                            <td><span class="improvement-tag neutral">Baseline</span></td>
+                        </tr>
+                        <tr>
+                            <td><span class="config-tag cache"><span class="config-dot cache"></span>B+S (Cache)</span></td>
+                            <td>82.8ms</td>
+                            <td>87.6ms</td>
+                            <td>93.4ms</td>
+                            <td><strong>87.9ms</strong></td>
+                            <td><span class="improvement-tag positive">↓ 16.9%</span></td>
+                        </tr>
+                        <tr>
+                            <td><span class="config-tag kafka"><span class="config-dot kafka"></span>B+S+K (Kafka)</span></td>
+                            <td>106.2ms</td>
+                            <td>75.1ms</td>
+                            <td>95.8ms</td>
+                            <td><strong>92.4ms</strong></td>
+                            <td><span class="improvement-tag positive">↓ 12.7%</span></td>
+                        </tr>
+                        <tr>
+                            <td><span class="config-tag optimized"><span class="config-dot optimized"></span>B+S+K+O</span></td>
+                            <td>119.5ms</td>
+                            <td>129.0ms</td>
+                            <td>77.5ms</td>
+                            <td><strong>108.7ms</strong></td>
+                            <td><span class="improvement-tag negative">↑ 2.7%</span></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- HOTELS PAGE -->
+        <div id="hotels" class="page">
+            <div class="grid grid-4">
+                <div class="kpi-card base"><div class="kpi-icon">🔴</div><div class="kpi-label">Base</div><div class="kpi-value">87.9<span class="kpi-unit">ms</span></div><span class="kpi-change neutral">Baseline</span></div>
+                <div class="kpi-card cache"><div class="kpi-icon">🔵</div><div class="kpi-label">Cache</div><div class="kpi-value">82.8<span class="kpi-unit">ms</span></div><span class="kpi-change up">↓ 5.8%</span></div>
+                <div class="kpi-card kafka"><div class="kpi-icon">🟣</div><div class="kpi-label">Kafka</div><div class="kpi-value">106.2<span class="kpi-unit">ms</span></div><span class="kpi-change down">↑ 20.8%</span></div>
+                <div class="kpi-card optimized"><div class="kpi-icon">🟢</div><div class="kpi-label">Full</div><div class="kpi-value">119.5<span class="kpi-unit">ms</span></div><span class="kpi-change down">↑ 35.9%</span></div>
+            </div>
+            <div class="grid grid-1-2">
+                <div class="card">
+                    <div class="card-header"><div class="card-title">🏆 Best Config</div><span class="card-badge badge-orange">Winner</span></div>
+                    <div class="gauge-display">
+                        <div class="gauge-value" style="color:var(--accent-cyan)">82.8ms</div>
+                        <div class="gauge-label">B+S (SQL Caching)</div>
+                        <div class="gauge-badge badge-green">↓ 5.8% Faster</div>
+                    </div>
+                </div>
+                <div class="card">
+                    <div class="card-header"><div class="card-title">Hotels Response Time</div><span class="card-badge badge-orange">Chart</span></div>
+                    <div class="chart-container"><canvas id="hotelsChart"></canvas></div>
+                </div>
+            </div>
+            <div class="grid grid-2">
+                <div class="card"><div class="card-header"><div class="card-title">Radar Analysis</div><span class="card-badge badge-orange">Radar</span></div><div class="chart-container"><canvas id="hotelsRadar"></canvas></div></div>
+                <div class="card"><div class="card-header"><div class="card-title">Distribution</div><span class="card-badge badge-orange">Polar</span></div><div class="chart-container"><canvas id="hotelsPolar"></canvas></div></div>
+            </div>
+        </div>
+
+        <!-- FLIGHTS PAGE -->
+        <div id="flights" class="page">
+            <div class="grid grid-4">
+                <div class="kpi-card base"><div class="kpi-icon">🔴</div><div class="kpi-label">Base</div><div class="kpi-value">112.0<span class="kpi-unit">ms</span></div><span class="kpi-change neutral">Baseline</span></div>
+                <div class="kpi-card cache"><div class="kpi-icon">🔵</div><div class="kpi-label">Cache</div><div class="kpi-value">87.6<span class="kpi-unit">ms</span></div><span class="kpi-change up">↓ 21.8%</span></div>
+                <div class="kpi-card kafka"><div class="kpi-icon">🟣</div><div class="kpi-label">Kafka</div><div class="kpi-value">75.1<span class="kpi-unit">ms</span></div><span class="kpi-change up">↓ 33.0%</span></div>
+                <div class="kpi-card optimized"><div class="kpi-icon">🟢</div><div class="kpi-label">Full</div><div class="kpi-value">129.0<span class="kpi-unit">ms</span></div><span class="kpi-change down">↑ 15.2%</span></div>
+            </div>
+            <div class="grid grid-1-2">
+                <div class="card">
+                    <div class="card-header"><div class="card-title">🏆 Best Config</div><span class="card-badge badge-blue">Winner</span></div>
+                    <div class="gauge-display">
+                        <div class="gauge-value" style="color:var(--accent-purple)">75.1ms</div>
+                        <div class="gauge-label">B+S+K (With Kafka)</div>
+                        <div class="gauge-badge badge-green">↓ 33% Faster</div>
+                    </div>
+                </div>
+                <div class="card">
+                    <div class="card-header"><div class="card-title">Flights Response Time</div><span class="card-badge badge-blue">Chart</span></div>
+                    <div class="chart-container"><canvas id="flightsChart"></canvas></div>
+                </div>
+            </div>
+            <div class="grid grid-2">
+                <div class="card"><div class="card-header"><div class="card-title">Trend Line</div><span class="card-badge badge-blue">Line</span></div><div class="chart-container"><canvas id="flightsLine"></canvas></div></div>
+                <div class="card"><div class="card-header"><div class="card-title">Distribution</div><span class="card-badge badge-blue">Doughnut</span></div><div class="chart-container"><canvas id="flightsDoughnut"></canvas></div></div>
+            </div>
+        </div>
+
+        <!-- CARS PAGE -->
+        <div id="cars" class="page">
+            <div class="grid grid-4">
+                <div class="kpi-card base"><div class="kpi-icon">🔴</div><div class="kpi-label">Base</div><div class="kpi-value">117.4<span class="kpi-unit">ms</span></div><span class="kpi-change neutral">Baseline</span></div>
+                <div class="kpi-card cache"><div class="kpi-icon">🔵</div><div class="kpi-label">Cache</div><div class="kpi-value">93.4<span class="kpi-unit">ms</span></div><span class="kpi-change up">↓ 20.4%</span></div>
+                <div class="kpi-card kafka"><div class="kpi-icon">🟣</div><div class="kpi-label">Kafka</div><div class="kpi-value">95.8<span class="kpi-unit">ms</span></div><span class="kpi-change up">↓ 18.4%</span></div>
+                <div class="kpi-card optimized"><div class="kpi-icon">🟢</div><div class="kpi-label">Full</div><div class="kpi-value">77.5<span class="kpi-unit">ms</span></div><span class="kpi-change up">↓ 34.0%</span></div>
+            </div>
+            <div class="grid grid-1-2">
+                <div class="card">
+                    <div class="card-header"><div class="card-title">🏆 Best Config</div><span class="card-badge badge-green">Winner</span></div>
+                    <div class="gauge-display">
+                        <div class="gauge-value" style="color:var(--accent-green)">77.5ms</div>
+                        <div class="gauge-label">B+S+K+O (Optimized)</div>
+                        <div class="gauge-badge badge-green">↓ 34% Faster</div>
+                    </div>
+                </div>
+                <div class="card">
+                    <div class="card-header"><div class="card-title">Cars Response Time</div><span class="card-badge badge-green">Chart</span></div>
+                    <div class="chart-container"><canvas id="carsChart"></canvas></div>
+                </div>
+            </div>
+            <div class="grid grid-2">
+                <div class="card"><div class="card-header"><div class="card-title">Improvement %</div><span class="card-badge badge-green">Bar</span></div><div class="chart-container"><canvas id="carsImprovement"></canvas></div></div>
+                <div class="card"><div class="card-header"><div class="card-title">Distribution</div><span class="card-badge badge-green">Pie</span></div><div class="chart-container"><canvas id="carsPie"></canvas></div></div>
+            </div>
+        </div>
+
+        <footer class="footer">
+            <p>Kayak Travel Platform v2.0.0 • Performance Analytics Dashboard • December 2025</p>
+            <p style="margin-top:5px;opacity:0.7">Database: 12,000+ records • Test: 100 concurrent users • Configurations: Base, Cache, Kafka, Optimized</p>
+        </footer>
+    </div>
+
+    <script>
+        function showPage(id, el) {
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            document.querySelectorAll('.nav-pill').forEach(n => n.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+            el.classList.add('active');
+        }
+
+        Chart.defaults.color = '#8b8b9e';
+        Chart.defaults.borderColor = 'rgba(255,255,255,0.05)';
+        
+        const colors = { base: '#ff4757', cache: '#00d4ff', kafka: '#a855f7', optimized: '#00d26a', orange: '#ff9f43', blue: '#3b82f6', green: '#00d26a' };
+
+        // Overview Charts
+        new Chart(document.getElementById('mainBarChart'), {
+            type: 'bar',
+            data: {
+                labels: ['Base', 'Cache', 'Kafka', 'Optimized'],
+                datasets: [
+                    { label: 'Hotels', data: [87.9, 82.8, 106.2, 119.5], backgroundColor: colors.orange, borderRadius: 6 },
+                    { label: 'Flights', data: [112.0, 87.6, 75.1, 129.0], backgroundColor: colors.blue, borderRadius: 6 },
+                    { label: 'Cars', data: [117.4, 93.4, 95.8, 77.5], backgroundColor: colors.green, borderRadius: 6 }
+                ]
+            },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { padding: 20, usePointStyle: true } } }, scales: { x: { grid: { display: false } }, y: { grid: { color: 'rgba(255,255,255,0.03)' }, ticks: { callback: v => v + 'ms' } } } }
+        });
+
+        new Chart(document.getElementById('mainLineChart'), {
+            type: 'line',
+            data: {
+                labels: ['Base', 'Cache', 'Kafka', 'Optimized'],
+                datasets: [
+                    { label: 'Hotels', data: [87.9, 82.8, 106.2, 119.5], borderColor: colors.orange, backgroundColor: 'transparent', tension: 0.4, pointRadius: 6, pointBackgroundColor: colors.orange },
+                    { label: 'Flights', data: [112.0, 87.6, 75.1, 129.0], borderColor: colors.blue, backgroundColor: 'transparent', tension: 0.4, pointRadius: 6, pointBackgroundColor: colors.blue },
+                    { label: 'Cars', data: [117.4, 93.4, 95.8, 77.5], borderColor: colors.green, backgroundColor: 'transparent', tension: 0.4, pointRadius: 6, pointBackgroundColor: colors.green }
+                ]
+            },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { padding: 20, usePointStyle: true } } }, scales: { x: { grid: { display: false } }, y: { grid: { color: 'rgba(255,255,255,0.03)' }, ticks: { callback: v => v + 'ms' } } } }
+        });
+
+        // Hotels Charts
+        new Chart(document.getElementById('hotelsChart'), {
+            type: 'bar',
+            data: { labels: ['Base', 'Cache', 'Kafka', 'Full'], datasets: [{ data: [87.9, 82.8, 106.2, 119.5], backgroundColor: [colors.base, colors.cache, colors.kafka, colors.optimized], borderRadius: 8 }] },
+            options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { grid: { color: 'rgba(255,255,255,0.03)' }, ticks: { callback: v => v + 'ms' } }, y: { grid: { display: false } } } }
+        });
+
+        new Chart(document.getElementById('hotelsRadar'), {
+            type: 'radar',
+            data: { labels: ['Speed', 'Consistency', 'Cache Hits', 'Throughput'], datasets: [{ label: 'Base', data: [70, 75, 0, 65], borderColor: colors.base, backgroundColor: 'rgba(255,71,87,0.1)' }, { label: 'Cache', data: [85, 88, 95, 80], borderColor: colors.cache, backgroundColor: 'rgba(0,212,255,0.1)' }] },
+            options: { responsive: true, maintainAspectRatio: false, scales: { r: { grid: { color: 'rgba(255,255,255,0.05)' }, angleLines: { color: 'rgba(255,255,255,0.05)' }, ticks: { display: false } } } }
+        });
+
+        new Chart(document.getElementById('hotelsPolar'), {
+            type: 'polarArea',
+            data: { labels: ['Base', 'Cache', 'Kafka', 'Full'], datasets: [{ data: [87.9, 82.8, 106.2, 119.5], backgroundColor: [colors.base + '99', colors.cache + '99', colors.kafka + '99', colors.optimized + '99'] }] },
+            options: { responsive: true, maintainAspectRatio: false, scales: { r: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { display: false } } } }
+        });
+
+        // Flights Charts
+        new Chart(document.getElementById('flightsChart'), {
+            type: 'bar',
+            data: { labels: ['Base', 'Cache', 'Kafka', 'Full'], datasets: [{ data: [112.0, 87.6, 75.1, 129.0], backgroundColor: [colors.base, colors.cache, colors.kafka, colors.optimized], borderRadius: 8 }] },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { grid: { display: false } }, y: { grid: { color: 'rgba(255,255,255,0.03)' }, ticks: { callback: v => v + 'ms' } } } }
+        });
+
+        new Chart(document.getElementById('flightsLine'), {
+            type: 'line',
+            data: { labels: ['Base', 'Cache', 'Kafka', 'Full'], datasets: [{ label: 'Response', data: [112.0, 87.6, 75.1, 129.0], borderColor: colors.blue, backgroundColor: 'rgba(59,130,246,0.1)', fill: true, tension: 0.4, pointRadius: 8, pointBackgroundColor: colors.blue }] },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { grid: { display: false } }, y: { grid: { color: 'rgba(255,255,255,0.03)' }, ticks: { callback: v => v + 'ms' } } } }
+        });
+
+        new Chart(document.getElementById('flightsDoughnut'), {
+            type: 'doughnut',
+            data: { labels: ['Base', 'Cache', 'Kafka', 'Full'], datasets: [{ data: [112.0, 87.6, 75.1, 129.0], backgroundColor: [colors.base, colors.cache, colors.kafka, colors.optimized], borderWidth: 0 }] },
+            options: { responsive: true, maintainAspectRatio: false, cutout: '65%', plugins: { legend: { position: 'bottom', labels: { padding: 15, usePointStyle: true } } } }
+        });
+
+        // Cars Charts
+        new Chart(document.getElementById('carsChart'), {
+            type: 'bar',
+            data: { labels: ['Base', 'Cache', 'Kafka', 'Full'], datasets: [{ data: [117.4, 93.4, 95.8, 77.5], backgroundColor: [colors.base, colors.cache, colors.kafka, colors.optimized], borderRadius: 8 }] },
+            options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { grid: { color: 'rgba(255,255,255,0.03)' }, ticks: { callback: v => v + 'ms' } }, y: { grid: { display: false } } } }
+        });
+
+        new Chart(document.getElementById('carsImprovement'), {
+            type: 'bar',
+            data: { labels: ['Cache', 'Kafka', 'Full'], datasets: [{ label: 'Improvement', data: [20.4, 18.4, 34.0], backgroundColor: [colors.cache, colors.kafka, colors.optimized], borderRadius: 8 }] },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { grid: { display: false } }, y: { grid: { color: 'rgba(255,255,255,0.03)' }, ticks: { callback: v => v + '%' } } } }
+        });
+
+        new Chart(document.getElementById('carsPie'), {
+            type: 'pie',
+            data: { labels: ['Base', 'Cache', 'Kafka', 'Full'], datasets: [{ data: [117.4, 93.4, 95.8, 77.5], backgroundColor: [colors.base, colors.cache, colors.kafka, colors.optimized], borderWidth: 0 }] },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { padding: 15, usePointStyle: true } } } }
+        });
+    </script>
+</body>
+</html>

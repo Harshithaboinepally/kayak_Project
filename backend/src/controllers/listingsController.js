@@ -147,23 +147,27 @@ const updateCar = async (req, res) => {
 // Get all flights
 const getAllFlights = async (req, res) => {
   try {
-    const { minPrice, maxPrice, sortBy } = req.query;
-    const where = ['is_active = TRUE'];
+    // Accept both camelCase and lowercase params
+    const minPrice = req.query.minPrice || req.query.minprice;
+    const maxPrice = req.query.maxPrice || req.query.maxprice;
+    const sortBy = req.query.sortBy || req.query.sortby;
+    
+    const where = ['1=1'];
     const params = [];
 
-    if (minPrice) { where.push('ticket_price >= ?'); params.push(Number(minPrice)); }
-    if (maxPrice) { where.push('ticket_price <= ?'); params.push(Number(maxPrice)); }
+    if (minPrice) { where.push('price >= ?'); params.push(Number(minPrice)); }
+    if (maxPrice) { where.push('price <= ?'); params.push(Number(maxPrice)); }
 
-    let order = 'ORDER BY departure_datetime DESC';
-    if (sortBy === 'price_asc') order = 'ORDER BY ticket_price ASC';
-    if (sortBy === 'price_desc') order = 'ORDER BY ticket_price DESC';
+    let order = 'ORDER BY created_at DESC';
+    if (sortBy === 'price_asc') order = 'ORDER BY price ASC';
+    if (sortBy === 'price_desc') order = 'ORDER BY price DESC';
 
-    const sql = `SELECT * FROM flights WHERE ${where.join(' AND ')} ${order}`;
+    const sql = `SELECT * FROM flights WHERE ${where.join(' AND ')} ${order} LIMIT 100`;
     const [flights] = await mysqlPool.execute(sql, params);
     res.json({ success: true, data: flights });
   } catch (error) {
     console.error('Get flights error:', error);
-    res.status(500).json({ success: false, message: 'Failed to fetch flights' });
+    res.status(500).json({ success: false, message: 'Failed to fetch flights', error: error.message });
   }
 };
 
@@ -226,8 +230,12 @@ const addHotel = async (req, res) => {
 // Get all hotels
 const getAllHotels = async (req, res) => {
   try {
-    const { minPrice, maxPrice, sortBy } = req.query;
-    const where = ['is_active = TRUE'];
+    // Accept both camelCase and lowercase params
+    const minPrice = req.query.minPrice || req.query.minprice;
+    const maxPrice = req.query.maxPrice || req.query.maxprice;
+    const sortBy = req.query.sortBy || req.query.sortby;
+    
+    const where = ['1=1'];
     const params = [];
 
     if (minPrice) { where.push('price_per_night >= ?'); params.push(Number(minPrice)); }
@@ -237,7 +245,7 @@ const getAllHotels = async (req, res) => {
     if (sortBy === 'price_asc') order = 'ORDER BY price_per_night ASC';
     if (sortBy === 'price_desc') order = 'ORDER BY price_per_night DESC';
 
-    const sql = `SELECT * FROM hotels WHERE ${where.join(' AND ')} ${order}`;
+    const sql = `SELECT * FROM hotels WHERE ${where.join(' AND ')} ${order} LIMIT 100`;
     const [hotels] = await mysqlPool.execute(sql, params);
     
     const hotelsWithAmenities = hotels.map(h => ({
@@ -248,7 +256,7 @@ const getAllHotels = async (req, res) => {
     res.json({ success: true, data: hotelsWithAmenities });
   } catch (error) {
     console.error('Get hotels error:', error);
-    res.status(500).json({ success: false, message: 'Failed to fetch hotels' });
+    res.status(500).json({ success: false, message: 'Failed to fetch hotels', error: error.message });
   }
 };
 

@@ -633,7 +633,13 @@ const travelerController = {
   // Search available cars with date range
   searchAvailableCars: async (req, res) => {
     try {
-      let { location, pickupDate, dropoffDate, minPrice, maxPrice, seats } = req.query;
+      // Accept both camelCase and lowercase params
+      let location = req.query.location;
+      let pickupDate = req.query.pickupDate || req.query.pickupdate;
+      let dropoffDate = req.query.dropoffDate || req.query.dropoffdate;
+      let minPrice = req.query.minPrice || req.query.minprice;
+      let maxPrice = req.query.maxPrice || req.query.maxprice;
+      let seats = req.query.seats;
       
       console.log('Car search params:', { location, pickupDate, dropoffDate, minPrice, maxPrice, seats });
       
@@ -647,7 +653,7 @@ const travelerController = {
       let query = `
         SELECT c.* 
         FROM cars c
-        WHERE c.is_active = TRUE
+        WHERE 1=1
       `;
       const params = [];
 
@@ -655,48 +661,28 @@ const travelerController = {
       if (location) {
         if (stateCode) {
           // If we have a state code (e.g., "CA" from "CA - California"), search by state
-          query += ` AND LOWER(c.state) = LOWER(?)`;
-          params.push(stateCode);
+          query += ` AND LOWER(c.city) LIKE LOWER(?)`;
+          params.push(`%${stateCode}%`);
         } else {
           // Otherwise search by city name or partial match
-          query += ` AND (LOWER(c.city) = LOWER(?) OR LOWER(c.city) LIKE LOWER(?))`;
-          params.push(location, `%${location}%`);
+          query += ` AND LOWER(c.city) LIKE LOWER(?)`;
+          params.push(`%${location}%`);
         }
       }
 
-      // Filter by price range
+      // Filter by price range - try both column names
       if (minPrice) {
-        query += ` AND c.daily_rental_price >= ?`;
+        query += ` AND c.price_per_day >= ?`;
         params.push(Number(minPrice));
       }
       if (maxPrice) {
-        query += ` AND c.daily_rental_price <= ?`;
+        query += ` AND c.price_per_day <= ?`;
         params.push(Number(maxPrice));
       }
 
-      // Filter by seats
-      if (seats) {
-        query += ` AND c.seats >= ?`;
-        params.push(Number(seats));
-      }
+      // Note: seats filter removed as column doesn't exist in current schema
 
-      // Check availability for date range if dates provided
-      if (pickupDate && dropoffDate) {
-        query += ` AND c.car_id NOT IN (
-          SELECT DISTINCT b.reference_id
-          FROM bookings b
-          WHERE b.booking_type = 'CAR'
-            AND b.status IN ('CONFIRMED', 'PENDING')
-            AND (
-              (b.start_date <= ? AND b.end_date >= ?)
-              OR (b.start_date <= ? AND b.end_date >= ?)
-              OR (b.start_date >= ? AND b.end_date <= ?)
-            )
-        )`;
-        params.push(dropoffDate, pickupDate, dropoffDate, dropoffDate, pickupDate, dropoffDate);
-      }
-
-      query += ` ORDER BY c.daily_rental_price ASC`;
+      query += ` ORDER BY c.price_per_day ASC LIMIT 100`;
 
       console.log('Executing query:', query);
       console.log('With params:', params);

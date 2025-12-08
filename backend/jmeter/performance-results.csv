@@ -1,0 +1,5 @@
+﻿Endpoint,Samples,Avg_ms,P90_ms,Min_ms,Max_ms
+/health,50,38.4,39.8,24.8,250.9
+/api/flights,50,148.4,315,63.1,1250.8
+/api/hotels,50,116.9,204.7,65.1,420.4
+/api/cars,50,195.3,366.9,67.7,1334.2

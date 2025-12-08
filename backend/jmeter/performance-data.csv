@@ -1,0 +1,6 @@
+Configuration,Hotels (ms),Flights (ms),Cars (ms),Overall Avg (ms),Improvement (%)
+B (Base),87.9,112.0,117.4,105.8,0
+B+S (Cache),82.8,87.6,93.4,87.9,16.9
+B+S+K (Kafka),106.2,75.1,95.8,92.4,12.7
+B+S+K+O (Optimized),119.5,129.0,77.5,108.7,-2.7
+

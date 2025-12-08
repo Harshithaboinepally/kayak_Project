@@ -17,6 +17,10 @@ import {
   Autocomplete,
   ToggleButton,
   ToggleButtonGroup,
+  MenuItem,
+  Select,
+  FormControl,
+  InputLabel,
 } from '@mui/material';
 import {
   Flight,
@@ -92,11 +96,25 @@ const Home = () => {
   const [carSearch, setCarSearch] = useState({
     location: '',
     pickupDate: null,
+    pickupTime: '10:00',
     dropoffDate: null,
+    dropoffTime: '10:00',
     minPrice: '',
     maxPrice: '',
     seats: '',
   });
+
+  // Time options for car pickup/dropoff
+  const timeOptions = [
+    '12:00 AM', '12:30 AM', '01:00 AM', '01:30 AM', '02:00 AM', '02:30 AM',
+    '03:00 AM', '03:30 AM', '04:00 AM', '04:30 AM', '05:00 AM', '05:30 AM',
+    '06:00 AM', '06:30 AM', '07:00 AM', '07:30 AM', '08:00 AM', '08:30 AM',
+    '09:00 AM', '09:30 AM', '10:00 AM', '10:30 AM', '11:00 AM', '11:30 AM',
+    '12:00 PM', '12:30 PM', '01:00 PM', '01:30 PM', '02:00 PM', '02:30 PM',
+    '03:00 PM', '03:30 PM', '04:00 PM', '04:30 PM', '05:00 PM', '05:30 PM',
+    '06:00 PM', '06:30 PM', '07:00 PM', '07:30 PM', '08:00 PM', '08:30 PM',
+    '09:00 PM', '09:30 PM', '10:00 PM', '10:30 PM', '11:00 PM', '11:30 PM',
+  ];
 
   const handleTripTypeChange = (event, newType) => {
     if (newType !== null) {
@@ -112,11 +130,46 @@ const Home = () => {
     let searchQuery = '';
     
     if (activeTab === 0) {
+      // Validate flight search
+      if (!flightSearch.from || !flightSearch.to || !flightSearch.departDate) {
+        alert('Please fill in all required fields: From, To, and Departure Date');
+        return;
+      }
+      if (tripType === 'roundtrip' && !flightSearch.returnDate) {
+        alert('Please select a return date for round trip');
+        return;
+      }
       searchQuery = `type=flights&from=${flightSearch.from}&to=${flightSearch.to}&date=${flightSearch.departDate?.toISOString() || ''}&returnDate=${flightSearch.returnDate?.toISOString() || ''}&passengers=${flightSearch.passengers}&tripType=${tripType}`;
     } else if (activeTab === 1) {
+      // Validate hotel search
+      if (!hotelSearch.destination || !hotelSearch.checkIn || !hotelSearch.checkOut) {
+        alert('Please fill in all required fields: Destination, Check-in, and Check-out dates');
+        return;
+      }
       searchQuery = `type=hotels&destination=${hotelSearch.destination}&checkIn=${hotelSearch.checkIn?.toISOString() || ''}&checkOut=${hotelSearch.checkOut?.toISOString() || ''}&guests=${hotelSearch.guests}`;
     } else {
-      searchQuery = `type=cars&location=${carSearch.location}&pickupDate=${carSearch.pickupDate?.toISOString() || ''}&dropoffDate=${carSearch.dropoffDate?.toISOString() || ''}&minPrice=${carSearch.minPrice || 0}&maxPrice=${carSearch.maxPrice || 1000}&seats=${carSearch.seats || 2}`;
+      // Validate car search
+      if (!carSearch.location) {
+        alert('Please select a pickup location');
+        return;
+      }
+      if (!carSearch.pickupDate) {
+        alert('Please select a pickup date');
+        return;
+      }
+      if (!carSearch.pickupTime) {
+        alert('Please select a pickup time');
+        return;
+      }
+      if (!carSearch.dropoffDate) {
+        alert('Please select a dropoff date');
+        return;
+      }
+      if (!carSearch.dropoffTime) {
+        alert('Please select a dropoff time');
+        return;
+      }
+      searchQuery = `type=cars&location=${carSearch.location}&pickupDate=${carSearch.pickupDate?.toISOString() || ''}&pickupTime=${carSearch.pickupTime}&dropoffDate=${carSearch.dropoffDate?.toISOString() || ''}&dropoffTime=${carSearch.dropoffTime}&minPrice=${carSearch.minPrice || 0}&maxPrice=${carSearch.maxPrice || 1000}&seats=${carSearch.seats || 2}`;
     }
     
     navigate(`/search?${searchQuery}`);
@@ -395,7 +448,11 @@ const Home = () => {
                     <DatePicker
                       label="Pickup Date"
                       value={carSearch.pickupDate}
-                      onChange={(date) => setCarSearch({ ...carSearch, pickupDate: date })}
+                      onChange={(date) => setCarSearch({ 
+                        ...carSearch, 
+                        pickupDate: date,
+                        dropoffDate: carSearch.dropoffDate && date > carSearch.dropoffDate ? null : carSearch.dropoffDate 
+                      })}
                       minDate={new Date()}
                       slotProps={{
                         textField: {
@@ -405,35 +462,55 @@ const Home = () => {
                       }}
                     />
                   </Grid>
+                  <Grid item xs={12} md={1.5}>
+                    <FormControl fullWidth>
+                      <InputLabel>Pickup Time</InputLabel>
+                      <Select
+                        value={carSearch.pickupTime}
+                        label="Pickup Time"
+                        onChange={(e) => setCarSearch({ ...carSearch, pickupTime: e.target.value })}
+                      >
+                        {timeOptions.map((time) => (
+                          <MenuItem key={time} value={time}>
+                            {time}
+                          </MenuItem>
+                        ))}
+                      </Select>
+                    </FormControl>
+                  </Grid>
                   <Grid item xs={12} md={2}>
                     <DatePicker
                       label="Dropoff Date"
                       value={carSearch.dropoffDate}
                       onChange={(date) => setCarSearch({ ...carSearch, dropoffDate: date })}
                       minDate={carSearch.pickupDate || new Date()}
+                      disabled={!carSearch.pickupDate}
                       slotProps={{
                         textField: {
                           fullWidth: true,
-                          placeholder: 'Select date'
+                          placeholder: 'Select date',
+                          helperText: !carSearch.pickupDate ? 'Select pickup first' : ''
                         }
                       }}
                     />
                   </Grid>
-                  <Grid item xs={12} md={2}>
-                    <TextField
-                      fullWidth
-                      label="Min Seats"
-                      type="number"
-                      value={carSearch.seats}
-                      onChange={(e) => setCarSearch({ ...carSearch, seats: e.target.value })}
-                      placeholder="2"
-                      InputProps={{
-                        startAdornment: <Person color="action" sx={{ mr: 1 }} />,
-                      }}
-                      inputProps={{ min: 2, max: 9 }}
-                    />
+                  <Grid item xs={12} md={1.5}>
+                    <FormControl fullWidth>
+                      <InputLabel>Dropoff Time</InputLabel>
+                      <Select
+                        value={carSearch.dropoffTime}
+                        label="Dropoff Time"
+                        onChange={(e) => setCarSearch({ ...carSearch, dropoffTime: e.target.value })}
+                      >
+                        {timeOptions.map((time) => (
+                          <MenuItem key={time} value={time}>
+                            {time}
+                          </MenuItem>
+                        ))}
+                      </Select>
+                    </FormControl>
                   </Grid>
-                  <Grid item xs={12} md={3}>
+                  <Grid item xs={12} md={2}>
                     <Button
                       variant="contained"
                       fullWidth
