@@ -7,12 +7,12 @@ services:
     container_name: kayak-mysql
     restart: unless-stopped
     environment:
-      MYSQL_ROOT_PASSWORD: root_password
+      MYSQL_ROOT_PASSWORD: oracle
       MYSQL_DATABASE: kayak_db
-      MYSQL_USER: kayak_user
+      MYSQL_USER: root
       MYSQL_PASSWORD: kayak_pass_2024
     ports:
-      - "3306:3306"
+      - "3307:3306"
     volumes:
       - mysql_data:/var/lib/mysql
       - ./backend/database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql
